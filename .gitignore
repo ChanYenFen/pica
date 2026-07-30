@@ -1,0 +1,12 @@
+*.pyc
+__pycache__/
+.DS_Store
+
+# C++ build artifacts (pica_core.dll is kept; these are MSVC intermediates)
+src/pica_core/native/*.obj
+src/pica_core/native/*.lib
+src/pica_core/native/*.exp
+
+# Rhino history/lock files
+*.rhl
+*.3dmbak

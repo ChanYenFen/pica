@@ -1,0 +1,5 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+src/pica_core/native/nanoflann.hpp linguist-vendored
+src/gh/definitions/*.gh linguist-generated
