@@ -8,6 +8,7 @@ __date__ = "2026.03.05"
 __update__ = "2026.07.04"
 
 import ctypes
+import math
 
 try:
     # Package import (pip-installed pica_core, or `from pica_core import geometry_utils`).
@@ -167,3 +168,64 @@ def redistribute_lookups_native(lookups, low, high, mode, flat_pct, corner_indic
 
     return list(out_lookups[:out_count.value])
 
+def _unit(vx, vy):
+    """Unit vector, or the input unchanged at zero length (matches native unit_vec)."""
+    n = math.hypot(vx, vy)
+    return (vx / n, vy / n) if n else (vx, vy)
+
+
+def build_turn_waypoints_native(Ex, Ey, a_vx, a_vy, Sx, Sy, b_vx, b_vy,
+                                 theta_max_deg, step_len, extend_len):
+    """C++-backed smooth turn from path end E (heading a_v) to next start S (heading b_v); each end is extended `extend_len` into the gap and its corner filleted under `theta_max_deg`, `step_len` must be > 0.
+    Returns (exit_pts, entry_pts) as plain (x, y) tuples, not Rhino types."""
+    if step_len <= 0:
+        raise ValueError(f"step_len must be > 0, got {step_len}")
+
+    # The native side caps the turn per waypoint within each fillet, but the
+    # exit->entry junction is only smooth when both fillets have room to open
+    # up. Warn rather than raise -- the output is still usable, just kinkier.
+    gap = math.hypot(Sx - Ex, Sy - Ey)
+    if gap < 2.0 * extend_len:
+        print(f"[pica_core] build_turn_waypoints_native: warning: E-S distance {gap:.4f} "
+              f"< 2*extend_len {2.0 * extend_len:.4f}, junction angle not guaranteed")
+
+    a_hx, a_hy = _unit(a_vx, a_vy)
+    b_hx, b_hy = _unit(b_vx, b_vy)
+    bridge = math.hypot((Sx - b_hx * extend_len) - (Ex + a_hx * extend_len),
+                        (Sy - b_hy * extend_len) - (Ey + a_hy * extend_len))
+    if bridge < step_len:
+        print(f"[pica_core] build_turn_waypoints_native: warning: E_extend-S_extend distance "
+              f"{bridge:.4f} < step_len {step_len:.4f}, junction angle not guaranteed")
+
+    lib = native_bridge.load_dll()
+
+    # Buffer size follows the .cpp header comment's own suggested
+    # ceil(180/theta_max_deg) + 2, using the same <= 1e-6 -> 1-degree
+    # fallback the native side applies internally -- so this is sized for
+    # what the DLL actually runs, not a division by a ~0 or negative value.
+    effective_theta = theta_max_deg if theta_max_deg > 1e-6 else 1.0
+    max_points = math.ceil(180 / effective_theta) + 2
+
+    out_exit_pts    = (ctypes.c_double * (max_points * 2))()
+    out_exit_count  = ctypes.c_int()
+    out_entry_pts   = (ctypes.c_double * (max_points * 2))()
+    out_entry_count = ctypes.c_int()
+
+    lib.build_turn_waypoints(
+        Ex, Ey, a_vx, a_vy, Sx, Sy, b_vx, b_vy,
+        theta_max_deg, step_len, extend_len,
+        out_exit_pts, ctypes.byref(out_exit_count),
+        out_entry_pts, ctypes.byref(out_entry_count),
+    )
+
+    # Flat buffer -> (x, y) tuples, only the actually-written prefix.
+    exit_pts = [
+        (out_exit_pts[i * 2], out_exit_pts[i * 2 + 1])
+        for i in range(out_exit_count.value)
+    ]
+    entry_pts = [
+        (out_entry_pts[i * 2], out_entry_pts[i * 2 + 1])
+        for i in range(out_entry_count.value)
+    ]
+
+    return exit_pts, entry_pts
