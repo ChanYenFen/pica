@@ -1,0 +1,439 @@
+{
+  "env": {
+    "timestamp": "2026-09-03T15:59:38",
+    "system": "Windows",
+    "release": "10",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 165 Stepping 2, GenuineIntel",
+    "toolchain_expected": "MSVC",
+    "python": "3.10.6",
+    "binary": {
+      "name": "pica_core.dll",
+      "present": true,
+      "size_bytes": 259072,
+      "sha256_prefix": "fd6ad632ec57ae5e",
+      "mtime": "2026-09-03T14:18:23"
+    }
+  },
+  "heavy": false,
+  "records": [
+    {
+      "group": "redistribute_lookups",
+      "name": "input_n101",
+      "axis": {
+        "input_n": 101,
+        "band": "2-8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 367
+      },
+      "best_seconds": 1.6300007700920105e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "input_n1001",
+      "axis": {
+        "input_n": 1001,
+        "band": "2-8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 367
+      },
+      "best_seconds": 1.6899779438972473e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "input_n10001",
+      "axis": {
+        "input_n": 10001,
+        "band": "2-8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 367
+      },
+      "best_seconds": 1.8999911844730377e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "input_n100001",
+      "axis": {
+        "input_n": 100001,
+        "band": "2-8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 367
+      },
+      "best_seconds": 5.9999991208314896e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "band_8_20",
+      "axis": {
+        "input_n": 10001,
+        "band": "8-20",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 102
+      },
+      "best_seconds": 3.1299889087677e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "band_2_8",
+      "axis": {
+        "input_n": 10001,
+        "band": "2-8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 367
+      },
+      "best_seconds": 1.6800127923488617e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "band_0.5_2",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1464
+      },
+      "best_seconds": 4.7999899834394455e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "band_0.2_0.8",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.2-0.8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 3657
+      },
+      "best_seconds": 0.00012429989874362946,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "corners_0",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1464
+      },
+      "best_seconds": 4.83999028801918e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "corners_10",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 10,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1465
+      },
+      "best_seconds": 8.479971438646317e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "corners_100",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 100,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1462
+      },
+      "best_seconds": 0.00013120006769895554,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "corners_1000",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 1000,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1557
+      },
+      "best_seconds": 0.0003756997175514698,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "mode0",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1464
+      },
+      "best_seconds": 4.700012505054474e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_lookups",
+      "name": "mode1",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 0,
+        "mode": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 714
+      },
+      "best_seconds": 2.7399975806474686e-05,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "straight_theta30",
+      "axis": {
+        "geometry": "straight",
+        "theta_max_deg": 30.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 2
+      },
+      "best_seconds": 0.012108999770134687,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "straight_theta10",
+      "axis": {
+        "geometry": "straight",
+        "theta_max_deg": 10.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 2
+      },
+      "best_seconds": 0.011527399998158216,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "straight_theta5",
+      "axis": {
+        "geometry": "straight",
+        "theta_max_deg": 5.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 2
+      },
+      "best_seconds": 0.016357399988919497,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "straight_theta1",
+      "axis": {
+        "geometry": "straight",
+        "theta_max_deg": 1.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 2
+      },
+      "best_seconds": 0.012557299807667732,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "right_angle_theta30",
+      "axis": {
+        "geometry": "right_angle",
+        "theta_max_deg": 30.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 6
+      },
+      "best_seconds": 0.013994900044053793,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "right_angle_theta10",
+      "axis": {
+        "geometry": "right_angle",
+        "theta_max_deg": 10.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 12
+      },
+      "best_seconds": 0.01710489997640252,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "right_angle_theta5",
+      "axis": {
+        "geometry": "right_angle",
+        "theta_max_deg": 5.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 20
+      },
+      "best_seconds": 0.024485699832439423,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "right_angle_theta1",
+      "axis": {
+        "geometry": "right_angle",
+        "theta_max_deg": 1.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 92
+      },
+      "best_seconds": 0.04538979986682534,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "hairpin_theta30",
+      "axis": {
+        "geometry": "hairpin",
+        "theta_max_deg": 30.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 8
+      },
+      "best_seconds": 0.014034399762749672,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "hairpin_theta10",
+      "axis": {
+        "geometry": "hairpin",
+        "theta_max_deg": 10.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 20
+      },
+      "best_seconds": 0.018867900129407644,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "hairpin_theta5",
+      "axis": {
+        "geometry": "hairpin",
+        "theta_max_deg": 5.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 38
+      },
+      "best_seconds": 0.0298893004655838,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "hairpin_theta1",
+      "axis": {
+        "geometry": "hairpin",
+        "theta_max_deg": 1.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 182
+      },
+      "best_seconds": 0.0828901999630034,
+      "reps": 5
+    }
+  ]
+}
