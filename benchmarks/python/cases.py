@@ -245,7 +245,14 @@ def _sort_curves_cases():
                     continue
                 axis = dict(data=label, n=n, two_opt=two_opt, if_flip=True)
                 if two_opt:
-                    axis["two_opt_path"] = "exhaustive"  # what auto takes at every n
+                    # Names the implementation that produced the row, which is
+                    # the entire point of the column. It read "exhaustive", with
+                    # a comment about "what auto takes at every n" -- both stale:
+                    # `auto` died with the windowed dispatch, and the exhaustive
+                    # pass was replaced by the pruned search on 2026-09-14. A
+                    # column that misnames its own implementation is worse than
+                    # no column, so it changes whenever the implementation does.
+                    axis["two_opt_path"] = "pruned"
                 cases.append(Case(
                     "sort_curves",
                     "%s_%s_n%d" % (label, "2opt" if two_opt else "greedy", n),
@@ -266,6 +273,134 @@ def _sort_curves_cases():
                       two_opt="skipped (if_flip=False)", if_flip=False),
         ))
     return cases
+
+
+# --- sort_curves: does 2-opt converge by the shipped cap, on every shape? ----
+# max_passes = 10 is what ships, and on uniform data it lands within 0.1% of
+# converged at both 25,000 and 50,000. That is one distribution. If some input
+# shape is still improving at 10, callers with that shape quietly get a less
+# converged tour than everyone else -- a quality question, not a speed one, and
+# the answer it would imply is to raise the cap, not lower it.
+#
+# Fixtures rather than the generator, because shape is the axis here. n is
+# pinned at 16,000, the fixture length, so zigzag keeps its true serpentine
+# order: sample() preserves the file's order only when it returns the whole
+# file, and a sampled subset of zigzag is not a sorted input any more.
+#
+# The sweep runs past the point of interest on purpose. 10 is what ships and 20
+# was already flat, but reading "flat" off the last column of a table is how a
+# cap gets confirmed by its own boundary; 30 and 50 are there so convergence is
+# something the table shows rather than something it runs out of room to deny.
+#
+# The large-n rows answer a different question and cannot answer the first one.
+# Pruned 2-opt trails the exhaustive pass until it converges, so the risk it
+# carries is a cap that is generous at 16,000 and short at 50,000 -- more curves
+# means more crossings to work through. Only the generator reaches 50,000, and
+# the generator makes uniform scatter, so these rows say nothing whatsoever
+# about how a clustered or serpentine 50,000-curve job converges. They are
+# labelled `generated_uniform` rather than `uniform` because `uniform` is the
+# fixture's reserved label, and a table that cannot tell the two apart is worse
+# than one that admits the gap.
+
+CONVERGENCE_N = 16000
+CONVERGENCE_SWEEP = [1, 2, 3, 5, 10, 20, 30, 50]
+
+CONVERGENCE_BIG_N = 50000
+CONVERGENCE_BIG_LABEL = "generated_uniform"
+
+
+def travel_distance(curves):
+    """Sum of gaps: end of one curve to start of the next (same as tests/)."""
+    return sum(math.hypot(c.PointAtStart.X - p.PointAtEnd.X,
+                          c.PointAtStart.Y - p.PointAtEnd.Y)
+               for p, c in zip(curves, curves[1:]))
+
+
+def _convergence_case(label, build, n, passes):
+    def run(c, passes=passes):
+        ordered, _ = sort_curves_native(
+            c, use_two_opt=True, two_opt_max_passes=passes, knn_k=KNN_K)
+        return ordered
+
+    def observe(c, passes=passes):
+        ordered, _ = sort_curves_native(
+            c, use_two_opt=True, two_opt_max_passes=passes, knn_k=KNN_K)
+        return dict(travel=round(travel_distance(ordered), 1))
+
+    return Case(
+        "sort_curves_convergence", "%s_n%d_p%d" % (label, n, passes),
+        setup=lambda build=build, n=n: build(n),
+        run=run, observe=observe,
+        axis=dict(data=label, n=n, max_passes=passes),
+        heavy=True,
+    )
+
+
+def _convergence_cases():
+    cases = []
+    for label, build, avail in _curve_sources():
+        if avail is not None and CONVERGENCE_N > avail:
+            continue
+        for passes in CONVERGENCE_SWEEP:
+            cases.append(_convergence_case(label, build, CONVERGENCE_N, passes))
+
+    for passes in CONVERGENCE_SWEEP:
+        cases.append(_convergence_case(
+            CONVERGENCE_BIG_LABEL, make_segments, CONVERGENCE_BIG_N, passes))
+    return cases
+
+
+# --- sort_curves: is the pruned search's quality parity luck? ---------------
+# Pruning discards no improving move, but that does not make it produce the same
+# tour: both implementations take the first improving move they meet, meet them
+# in different orders, and settle into *different* 2-opt local optima. No
+# theorem ranks those, so "pruned is never worse" can only ever be an empirical
+# claim -- and it was resting on three fixtures at one n and one seed.
+#
+# So: vary the seed at a fixed n, which is the direct test of whether parity was
+# luck, and add one 50,000-curve row, the size where the two have never been
+# compared at all. Both at 20 passes, where each has converged, so the
+# comparison is between finished tours rather than between two points on
+# different convergence curves -- pruning trails while unconverged, and
+# comparing mid-flight would measure that instead of the answer.
+#
+# This group is run twice, once per implementation, and the travel columns
+# compared. It cannot be run against both at once: which 2-opt the binary
+# carries is a build-time fact, not a parameter.
+
+PRUNE_CHECK_N = 16000
+PRUNE_CHECK_SEEDS = [1, 2, 3, 4, 5]
+PRUNE_CHECK_BIG_N = 50000
+PRUNE_CHECK_PASSES = 20
+
+
+def _prune_check_cases():
+    def run(c):
+        ordered, _ = sort_curves_native(
+            c, use_two_opt=True, two_opt_max_passes=PRUNE_CHECK_PASSES,
+            knn_k=KNN_K)
+        return ordered
+
+    def observe(c):
+        ordered, _ = sort_curves_native(
+            c, use_two_opt=True, two_opt_max_passes=PRUNE_CHECK_PASSES,
+            knn_k=KNN_K)
+        return dict(travel=round(travel_distance(ordered), 1))
+
+    sizes = [(PRUNE_CHECK_N, seed) for seed in PRUNE_CHECK_SEEDS]
+    sizes.append((PRUNE_CHECK_BIG_N, 1))
+
+    return [
+        Case(
+            "sort_curves_prune_check", "generated_n%d_s%d" % (n, seed),
+            setup=lambda n=n, seed=seed: make_segments(n, seed=seed),
+            run=run, observe=observe,
+            axis=dict(data="generated_uniform", n=n, seed=seed,
+                      max_passes=PRUNE_CHECK_PASSES),
+            heavy=True,
+        )
+        for n, seed in sizes
+    ]
 
 
 # --- redistribute_lookups --------------------------------------------------
@@ -379,10 +514,131 @@ def _turn_cases():
 
 # --------------------------------------------------------------------------
 
-GROUPS = ["sort_points", "sort_curves", "redistribute_lookups",
+# --- sort_points: where does its pruned 2-opt converge? --------------------
+# sort_curves' cap of 20 was measured on curves. Nothing says points converge at
+# the same rate, and borrowing the number would repeat the mistake the windowed
+# 2-opt was retired for -- a constant carried from a place it was never measured.
+# The pruned search is only ever the worse of the two implementations while it
+# is still unconverged, so where it converges is exactly what decides the cap.
+#
+# Fixtures rather than the generator, because shape is the axis. n is pinned at
+# 64,000, the fixture length, so points_zigzag keeps its serpentine order:
+# sample() preserves the file's order only when it returns the whole file, and a
+# sampled subset of zigzag is not an ordered input any more. Three sources, the
+# same three shapes the curve group uses -- the uniform control, one clustered,
+# one arriving already ordered.
+#
+# 64,000 is also where sort_points actually hurts: the exhaustive pass takes
+# 248.68 s there, which is the number this work exists to change.
+
+POINTS_CONVERGENCE_N = 64000
+POINTS_CONVERGENCE_SWEEP = [1, 2, 3, 5, 10, 20, 30]
+POINTS_CONVERGENCE_DATA = ("uniform", "clustered_100x", "zigzag")
+
+
+def point_path_length(points):
+    """Sum of gaps between consecutive points. No start_pt term: the sort is
+    being compared against itself, and the first hop is identical either way."""
+    return sum(math.hypot(b.X - a.X, b.Y - a.Y)
+               for a, b in zip(points, points[1:]))
+
+
+def _points_convergence_cases():
+    cases = []
+    for label, build, avail in _point_sources():
+        if label not in POINTS_CONVERGENCE_DATA:
+            continue
+        if avail is not None and POINTS_CONVERGENCE_N > avail:
+            continue
+        for passes in POINTS_CONVERGENCE_SWEEP:
+            def run(p, passes=passes):
+                ordered, _ = sort_points_native(
+                    p, use_two_opt=True, two_opt_max_passes=passes, knn_k=KNN_K)
+                return ordered
+
+            def observe(p, passes=passes):
+                ordered, _ = sort_points_native(
+                    p, use_two_opt=True, two_opt_max_passes=passes, knn_k=KNN_K)
+                return dict(travel=round(point_path_length(ordered), 1))
+
+            cases.append(Case(
+                "sort_points_convergence",
+                "%s_n%d_p%d" % (label, POINTS_CONVERGENCE_N, passes),
+                setup=lambda build=build: build(POINTS_CONVERGENCE_N),
+                run=run, observe=observe,
+                axis=dict(data=label, n=POINTS_CONVERGENCE_N, max_passes=passes),
+                heavy=True,
+            ))
+    return cases
+
+
+# --- sort_points: is the pruned search ever the worse one? -----------------
+# The same question `sort_curves_prune_check` answers, asked again rather than
+# inherited. Pruning discards no improving move, but it does not reproduce the
+# other implementation's tour: both take the first improving move they meet and
+# the kd-tree meets them in a different order, so the two settle into different
+# 2-opt local optima and no theorem ranks those. Whether the pruned one is ever
+# the worse is therefore empirical, and the curve result is evidence about
+# curves.
+#
+# 20 passes, where `sort_points_convergence` shows every shape converged, so the
+# columns hold finished tours rather than two points on differently-shaped
+# convergence curves -- pruning trails while unconverged, and comparing
+# mid-flight would measure that instead of the answer.
+#
+# Five seeds at 16,000 ask whether any parity is luck. The 64,000 row is the one
+# that matters: the exhaustive pass takes 248.68 s there, which is the number
+# this work exists to change.
+#
+# Run twice, once per implementation, and compare the travel columns. It cannot
+# be run against both at once: which 2-opt the binary carries is a build-time
+# fact, not a parameter.
+
+POINTS_PRUNE_CHECK_N = 16000
+POINTS_PRUNE_CHECK_SEEDS = [1, 2, 3, 4, 5]
+POINTS_PRUNE_CHECK_BIG_N = 64000
+POINTS_PRUNE_CHECK_PASSES = 20
+
+
+def _points_prune_check_cases():
+    def run(p):
+        ordered, _ = sort_points_native(
+            p, use_two_opt=True, two_opt_max_passes=POINTS_PRUNE_CHECK_PASSES,
+            knn_k=KNN_K)
+        return ordered
+
+    def observe(p):
+        ordered, _ = sort_points_native(
+            p, use_two_opt=True, two_opt_max_passes=POINTS_PRUNE_CHECK_PASSES,
+            knn_k=KNN_K)
+        return dict(travel=round(point_path_length(ordered), 1))
+
+    sizes = [(POINTS_PRUNE_CHECK_N, seed) for seed in POINTS_PRUNE_CHECK_SEEDS]
+    sizes.append((POINTS_PRUNE_CHECK_BIG_N, 1))
+
+    return [
+        Case(
+            "sort_points_prune_check", "generated_n%d_s%d" % (n, seed),
+            setup=lambda n=n, seed=seed: make_points(n, seed=seed),
+            run=run, observe=observe,
+            axis=dict(data="generated_uniform", n=n, seed=seed,
+                      max_passes=POINTS_PRUNE_CHECK_PASSES),
+            heavy=True,
+        )
+        for n, seed in sizes
+    ]
+
+
+# --------------------------------------------------------------------------
+
+GROUPS = ["sort_points", "sort_curves", "sort_curves_convergence",
+          "sort_curves_prune_check", "sort_points_convergence",
+          "sort_points_prune_check", "redistribute_lookups",
           "build_turn_waypoints"]
 
 
 def all_cases():
     return (_sort_points_cases() + _sort_curves_cases()
+            + _convergence_cases() + _prune_check_cases()
+            + _points_convergence_cases() + _points_prune_check_cases()
             + _redistribute_cases() + _turn_cases())

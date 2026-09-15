@@ -1,0 +1,123 @@
+{
+  "env": {
+    "timestamp": "2026-09-15T08:42:04",
+    "system": "Windows",
+    "release": "10",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 165 Stepping 2, GenuineIntel",
+    "toolchain_expected": "MSVC",
+    "python": "3.10.6",
+    "binary": {
+      "name": "pica_core.dll",
+      "present": true,
+      "size_bytes": 246784,
+      "sha256_prefix": "46141728a27044ab",
+      "mtime": "2026-09-15T08:37:15"
+    }
+  },
+  "heavy": true,
+  "records": [
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n16000_s1",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 1,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 97198.0
+      },
+      "best_seconds": 0.16502309998031706,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n16000_s2",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 2,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 96631.1
+      },
+      "best_seconds": 0.16262020007707179,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n16000_s3",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 3,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 96912.9
+      },
+      "best_seconds": 0.18352749990299344,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n16000_s4",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 4,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 96644.3
+      },
+      "best_seconds": 0.17103570001199841,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n16000_s5",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 5,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 97115.4
+      },
+      "best_seconds": 0.15025860001333058,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n64000_s1",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 64000,
+        "seed": 1,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 193358.1
+      },
+      "best_seconds": 1.6762697000522166,
+      "reps": 2
+    }
+  ]
+}
