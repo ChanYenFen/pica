@@ -49,12 +49,12 @@ def load_dll():
     ]
     lib.sort_points.restype = None
 
-    # void redistribute_lookups(double, double, double, int, double, const double*, int, double*, int*)
-    # Takes total_length + resolved corner arc lengths, NOT the original lookup
+    # void redistribute_arc_lengths(double, double, double, int, double, const double*, int, double*, int*)
+    # Takes total_length + resolved corner arc lengths, NOT the original arc length
     # array: the native side never read more than those, so passing the whole
     # array was pure marshaling cost. Corner *indices* -> arc lengths is done
     # in geometry_utils, which keeps the Python-facing signature unchanged.
-    lib.redistribute_lookups.argtypes = [
+    lib.redistribute_arc_lengths.argtypes = [
         ctypes.c_double,                  # total_length
         ctypes.c_double,                  # low
         ctypes.c_double,                  # high
@@ -62,10 +62,10 @@ def load_dll():
         ctypes.c_double,                  # flat_pct
         ctypes.POINTER(ctypes.c_double),  # corner_lengths (num_corners), nullable
         ctypes.c_int,                     # num_corners
-        ctypes.POINTER(ctypes.c_double),  # out_lookups (caller-allocated)
+        ctypes.POINTER(ctypes.c_double),  # out_arc_lengths (caller-allocated)
         ctypes.POINTER(ctypes.c_int),     # out_count
     ]
-    lib.redistribute_lookups.restype = None
+    lib.redistribute_arc_lengths.restype = None
 
     # void build_turn_waypoints(....)
     lib.build_turn_waypoints.argtypes = [
@@ -83,6 +83,26 @@ def load_dll():
     ]
     lib.build_turn_waypoints.restype = None
 
+    # void shatter_at_crossings(const double*, int, double, double, const int*,
+    #                           int, double*, int, int*, int*)
+    # Declared, unlike the shelved features before it, because argtypes is what
+    # catches a call with the wrong NUMBER of arguments -- ctypes raises
+    # ArgumentError instead of letting the native side read the next pointer as
+    # a buffer and write past it. That is not hypothetical: a retry path here
+    # once passed 7 of these and took Rhino down with it.
+    lib.shatter_at_crossings.argtypes = [
+        ctypes.POINTER(ctypes.c_double),  # segments (6*n)
+        ctypes.c_int,                     # n
+        ctypes.c_double,                  # gap_d
+        ctypes.c_double,                  # touch_tol
+        ctypes.POINTER(ctypes.c_int),     # segment_owner (n), nullable
+        ctypes.c_int,                     # test_self
+        ctypes.POINTER(ctypes.c_double),  # out_segments (caller-allocated)
+        ctypes.c_int,                     # out_capacity, in pieces
+        ctypes.POINTER(ctypes.c_int),     # out_piece_counts (n)
+        ctypes.POINTER(ctypes.c_int),     # out_total
+    ]
+    lib.shatter_at_crossings.restype = None
 
     _DLL = lib
     return lib

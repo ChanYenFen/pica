@@ -40,11 +40,11 @@ internal static unsafe class NativeMethods
         int*    outOrder);        // n: original point index per position
 
     // Unlike the sort entry points, the output length is not known from the input:
-    // outLookups is sized by the caller from a bound (see PicaCore) and outCount
+    // outArcLengths is sized by the caller from a bound (see PicaCore) and outCount
     // says how much of it was actually written.
-    [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "redistribute_lookups",
+    [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "redistribute_arc_lengths",
                CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    internal static extern void RedistributeLookups(
+    internal static extern void RedistributeArcLengths(
         double  totalLength,      // arc length of the whole curve
         double  low,              // smallest step, at the density peak; must be > 0 or the march never advances
         double  high,             // largest step, at the sparsest point
@@ -52,7 +52,7 @@ internal static unsafe class NativeMethods
         double  flatPct,          // percent of totalLength held at constant density, centred
         double* cornerLengths,    // numCorners, ascending; may be null when numCorners == 0
         int     numCorners,
-        double* outLookups,       // caller-sized; see PicaCore.RedistributeLookups
+        double* outArcLengths,       // caller-sized; see PicaCore.RedistributeArcLengths
         int*    outCount);        // entries actually written
 
     // 2D only: every coordinate here is x/y, with no z anywhere in the signature.
@@ -69,4 +69,23 @@ internal static unsafe class NativeMethods
         double  extendLen,            // how far past E / before S the corners sit
         double* outExitPts,  int* outExitCount,    // 2 doubles per waypoint, leaving E
         double* outEntryPts, int* outEntryCount);  // 2 doubles per waypoint, arriving at S
+
+    // Like redistribute_arc_lengths, the output length is not known from the input -- but here
+    // the true bound is quadratic (every pair meeting), far too large to allocate for. So
+    // outTotal reports what was REQUIRED, not what was written: when it comes back above
+    // outCapacity nothing past the capacity was written and the call is repeated with the
+    // bigger buffer. See PicaCore.ShatterAtCrossings.
+    [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "shatter_at_crossings",
+               CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern void ShatterAtCrossings(
+        double* segments,         // 6n: x0,y0,z0, x1,y1,z1 per segment
+        int     n,
+        double  gapD,             // the whole gap; gapD/2 comes off either side of a contact
+        double  touchTol,         // model units; how close counts as touching rather than missing
+        int*    segmentOwner,     // n: which source curve each segment came from; may be null
+        int     testSelf,         // 0/1: test pairs sharing an owner (joints are skipped either way)
+        double* outSegments,      // 6 per surviving piece, grouped in input order
+        int     outCapacity,      // how many pieces outSegments has room for
+        int*    outPieceCounts,   // n: pieces produced per input segment; 0 means swallowed whole
+        int*    outTotal);        // pieces REQUIRED -- above outCapacity means retry
 }

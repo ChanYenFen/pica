@@ -1,6 +1,6 @@
 """
 Path Optimization Module for Pica -- embroidery/CNC toolpath sorting. Wrapper functions
-only (sort_curves_native, sort_points_native, redistribute_lookups_native); GH entry points and hot-reload live in gh/*_component.py, so this module just needs to stay importable.
+only (sort_curves_native, sort_points_native, redistribute_arc_lengths_native); GH entry points and hot-reload live in gh/*_component.py, so this module just needs to stay importable.
 """
 
 __author__ = "Yen-Fen Chan"
@@ -126,10 +126,10 @@ def sort_points_native(points, start_pt=None,
     return ordered_points, order
 
 
-def redistribute_lookups_native(lookups, low, high, mode, flat_pct, corner_indices=None):
-    """C++-backed density redistribution of arc-length lookups (native/redistribute_lookups.cpp); `lookups`/return are flat arc-length floats, not Rhino geometry. `mode`: 0=dense_center (sparse ends, dense middle), 1=dense_sides (dense ends, sparse middle); `corner_indices` are lookup indices that must survive exactly (e.g. polyline vertices).
-    Returns a new list of arc-length lookups."""
-    if not lookups:
+def redistribute_arc_lengths_native(arc_lengths, low, high, mode, flat_pct, corner_indices=None):
+    """C++-backed density redistribution of arc lengths (native/redistribute_arc_lengths.cpp); `arc_lengths`/return are flat arc-length floats, not Rhino geometry. `mode`: 0=dense_center (sparse ends, dense middle), 1=dense_sides (dense ends, sparse middle); `corner_indices` are arc_length indices that must survive exactly (e.g. polyline vertices).
+    Returns a new list of arc lengths."""
+    if not arc_lengths:
         return []
 
     if low <= 0:
@@ -137,24 +137,24 @@ def redistribute_lookups_native(lookups, low, high, mode, flat_pct, corner_indic
         raise ValueError(f"low must be > 0, got {low}")
 
     if high < low:
-        print(f"[pica_core] redistribute_lookups_native: high ({high}) < low ({low}), clamping high = low")
+        print(f"[pica_core] redistribute_arc_lengths_native: high ({high}) < low ({low}), clamping high = low")
         high = low
 
-    total_length = lookups[-1]
+    total_length = arc_lengths[-1]
     if high > total_length:
         # Not unsafe (native side clamps), but degenerates to 2 points.
-        print(f"[pica_core] redistribute_lookups_native: high ({high}) > curve length "
+        print(f"[pica_core] redistribute_arc_lengths_native: high ({high}) > curve length "
               f"({total_length}) -- result will just be the two endpoints")
 
     lib = native_bridge.load_dll()
 
     # The native side only ever needed total_length and the corner arc lengths,
     # so resolve the corners here (O(num_corners) list indexing) instead of
-    # marshaling the whole lookup array across the boundary for it to ignore.
+    # marshaling the whole arc length array across the boundary for it to ignore.
     # An out-of-range corner index now raises IndexError here rather than
     # reading out of bounds inside the DLL.
     if corner_indices:
-        corner_lengths = [lookups[i] for i in corner_indices]
+        corner_lengths = [arc_lengths[i] for i in corner_indices]
         corner_ptr = (ctypes.c_double * len(corner_lengths))(*corner_lengths)
         num_corners = len(corner_lengths)
     else:
@@ -166,10 +166,10 @@ def redistribute_lookups_native(lookups, low, high, mode, flat_pct, corner_indic
     min_step = low if low < high else high
     max_possible_points = int(total_length / min_step) + num_corners + 10
 
-    out_lookups = (ctypes.c_double * max_possible_points)()
+    out_arc_lengths = (ctypes.c_double * max_possible_points)()
     out_count = ctypes.c_int(0)
 
-    lib.redistribute_lookups(
+    lib.redistribute_arc_lengths(
         total_length,
         low,
         high,
@@ -177,13 +177,13 @@ def redistribute_lookups_native(lookups, low, high, mode, flat_pct, corner_indic
         flat_pct,
         corner_ptr,
         num_corners,
-        out_lookups,
+        out_arc_lengths,
         ctypes.byref(out_count),
     )
 
     # Slicing a ctypes array already builds a list; wrapping it in list() again
     # would just copy it a second time.
-    return out_lookups[:out_count.value]
+    return out_arc_lengths[:out_count.value]
 
 def _unit(vx, vy):
     """Unit vector, or the input unchanged at zero length (matches native unit_vec)."""
@@ -246,3 +246,90 @@ def build_turn_waypoints_native(Ex, Ey, a_vx, a_vy, Sx, Sy, b_vx, b_vy,
     ]
 
     return exit_pts, entry_pts
+
+
+# Multiple of n the shatter output buffer is first sized at. Named rather than
+# inlined because a test and a benchmark both have to agree with it: each checks
+# it is looking at the regrow path, and both went quietly meaningless the once
+# this moved and they did not.
+SHATTER_FIRST_GUESS = 3
+
+
+def shatter_at_crossings_native(segments, gap_d, touch_tol=0.0, segment_owner=None, test_self=True):
+    """C++-backed shatter (native/geometry2d_staging.cpp): cuts segments where they cross each other and removes a gap of `gap_d` centred on each crossing, so the two paths no longer meet there. `gap_d` is the whole gap -- how far apart the two cut ends end up -- and the native side takes half of it off either side.
+    Input order decides who yields: for a crossing pair the lower index is left whole and the higher one is cut. Sort beforehand to impose any other priority.
+    `touch_tol` is how close, in model units, counts as touching rather than missing -- a T-junction (one endpoint landing on another segment) is a contact, not a crossing, and real ones are rarely drawn exact. 0 means exact only.
+    `segment_owner` is one int per segment naming the source curve it came from -- exploding a polyline gives many segments with one owner. With `test_self=False`, pairs sharing an owner are skipped, so a polyline is not cut where it crosses itself. `segment_owner=None` means every segment owns itself, and then `test_self` changes nothing.
+    Returns a nested list of plain ((x,y,z), (x,y,z)) tuples, not Rhino types -- one sub-list per input segment, in input order. Its length always equals the input, and a segment the gaps swallow whole comes back as an empty sub-list, so input index i is always result[i].
+
+    The DLL must be current: geometry2d_staging.cpp is one of the sources in the
+    README build command, and native_bridge declares this signature, so a stale
+    binary fails at load_dll() with a clear error rather than silently."""
+    if not segments:
+        return []
+
+    if gap_d < 0:
+        raise ValueError(f"gap_d must be >= 0, got {gap_d}")
+
+    if touch_tol < 0:
+        raise ValueError(f"touch_tol must be >= 0, got {touch_tol}")
+
+    lib = native_bridge.load_dll()
+
+    # Marshal geometry -> flat double buffer (zero-copy view for ctypes).
+    buf, n = misc.curves_to_endpoint_buffer(segments)
+    seg_ptr = (ctypes.c_double * len(buf)).from_buffer(buf)
+
+    if segment_owner is None:
+        owner_ptr = None
+    else:
+        if len(segment_owner) != n:
+            raise ValueError(f"segment_owner must have one entry per segment: got {len(segment_owner)}, expected {n}")
+        owner_ptr = (ctypes.c_int * n)(*segment_owner)
+
+    out_piece_counts = (ctypes.c_int * n)()
+    out_total        = ctypes.c_int(0)
+
+    # First guess. Falling short costs a second full O(n^2) pass, so this is
+    # sized from measurement rather than optimism: across n, density and gap,
+    # `out_n / n` stays under 2.4 at any gap wide enough to be worth asking for,
+    # and over-allocating is nearly free -- 3n instead of 2n adds 0.38 ms at
+    # n=16,000, against a 3.45 s run.
+    #
+    # 3 and not more, because more buys nothing. The distribution is bimodal:
+    # either the output is about n, or it explodes past any sane multiple --
+    # gap=0 reaches 26x, since nothing is removed so every contact adds a whole
+    # piece. 4n and 6n covered exactly the same configurations as 3n. The tail
+    # is what out_total is for.
+    capacity     = SHATTER_FIRST_GUESS * n
+    out_segments = (ctypes.c_double * (capacity * 6))()
+
+    lib.shatter_at_crossings(seg_ptr, n, ctypes.c_double(gap_d), ctypes.c_double(touch_tol),
+                             owner_ptr, 1 if test_self else 0,
+                             out_segments, capacity,
+                             out_piece_counts, ctypes.byref(out_total))
+
+    if out_total.value > capacity:
+        capacity     = out_total.value
+        out_segments = (ctypes.c_double * (capacity * 6))()
+        lib.shatter_at_crossings(seg_ptr, n, ctypes.c_double(gap_d), ctypes.c_double(touch_tol),
+                                 owner_ptr, 1 if test_self else 0,
+                                 out_segments, capacity,
+                                 out_piece_counts, ctypes.byref(out_total))
+
+    # Pieces arrive grouped in input order, so one cursor walks them in step
+    # with the per-segment counts.
+    result = []
+    cursor = 0
+    for i in range(n):
+        pieces = []
+        for _ in range(out_piece_counts[i]):
+            o = cursor * 6
+            pieces.append((
+                (out_segments[o + 0], out_segments[o + 1], out_segments[o + 2]),
+                (out_segments[o + 3], out_segments[o + 4], out_segments[o + 5]),
+            ))
+            cursor += 1
+        result.append(pieces)
+
+    return result

@@ -141,14 +141,14 @@ internal static class PicaCore
     }
 
     /// <summary>
-    /// Redistributes arc-length lookups to a new density profile. Returns the new lookups.
+    /// Redistributes arc lengths to a new density profile. Returns the new arcLengths.
     /// </summary>
     /// <remarks>
     /// Two things here are the caller's job rather than the native side's, and both bite.
     ///
     /// The output length is not derivable from the input, so the buffer is sized from a
     /// bound and the native side reports how much it filled. The bound is
-    /// geometry_utils.redistribute_lookups_native's, copied deliberately: it divides by
+    /// geometry_utils.redistribute_arc_lengths_native's, copied deliberately: it divides by
     /// <c>min(low, high)</c>, because the native marching step bottoms out at the smaller
     /// of the two and using <paramref name="low"/> alone would undercount — and undercounting
     /// here is a buffer overrun, not a short answer.
@@ -159,11 +159,11 @@ internal static class PicaCore
     /// is merely meaningless, so it is clamped — the component reports that separately,
     /// since silently repairing a caller's input without saying so is its own defect.
     /// </remarks>
-    public static unsafe double[] RedistributeLookups(
-        IReadOnlyList<double> lookups, double low, double high, int mode, double flatPct,
+    public static unsafe double[] RedistributeArcLengths(
+        IReadOnlyList<double> arcLengths, double low, double high, int mode, double flatPct,
         IReadOnlyList<int>? cornerIndices)
     {
-        if (lookups.Count == 0)
+        if (arcLengths.Count == 0)
             return new double[0];
 
         if (low <= 0.0)
@@ -172,9 +172,9 @@ internal static class PicaCore
         if (high < low)
             high = low;
 
-        double totalLength = lookups[lookups.Count - 1];
+        double totalLength = arcLengths[arcLengths.Count - 1];
 
-        // Resolved here, not passed as indices: the native side never sees the lookup
+        // Resolved here, not passed as indices: the native side never sees the arc length
         // array. It used to, and ignored all but these entries -- at 100k samples that
         // was ~97% of the call spent marshaling an array it did not read.
         int numCorners = cornerIndices?.Count ?? 0;
@@ -182,27 +182,27 @@ internal static class PicaCore
         for (int k = 0; k < numCorners; k++)
         {
             int idx = cornerIndices![k];
-            if (idx < 0 || idx >= lookups.Count)
+            if (idx < 0 || idx >= arcLengths.Count)
                 throw new ArgumentOutOfRangeException(nameof(cornerIndices), idx,
-                    "Corner index is outside the lookup list; the native side would read out of bounds.");
-            cornerLengths[k] = lookups[idx];
+                    "Corner index is outside the arc length list; the native side would read out of bounds.");
+            cornerLengths[k] = arcLengths[idx];
         }
 
         double minStep = low < high ? low : high;
-        var outLookups = new double[(int)(totalLength / minStep) + numCorners + 10];
+        var outArcLengths = new double[(int)(totalLength / minStep) + numCorners + 10];
         int outCount = 0;
 
         // A zero-length array pins to null, which is what the ABI expects for no corners.
         fixed (double* cl = cornerLengths)
-        fixed (double* ol = outLookups)
+        fixed (double* ol = outArcLengths)
         {
-            NativeMethods.RedistributeLookups(totalLength, low, high, mode, flatPct,
+            NativeMethods.RedistributeArcLengths(totalLength, low, high, mode, flatPct,
                                               cl, numCorners, ol, &outCount);
         }
 
         var result = new double[outCount];
         for (int k = 0; k < outCount; k++)
-            result[k] = outLookups[k];
+            result[k] = outArcLengths[k];
         return result;
     }
 
@@ -285,5 +285,91 @@ internal static class PicaCore
             prev = p;
         }
         return total;
+    }
+
+    internal sealed class ShatterResult
+    {
+        public ShatterResult(double[] pieces, int[] pieceCounts)
+        {
+            Pieces = pieces;
+            PieceCounts = pieceCounts;
+        }
+
+        /// <summary>6 doubles per surviving piece, grouped in input-segment order.</summary>
+        public double[] Pieces { get; }
+
+        /// <summary>One entry per input segment. 0 means the gaps swallowed it whole.</summary>
+        public int[] PieceCounts { get; }
+
+        public Line Piece(int k)
+        {
+            double[] p = Pieces;
+            int o = k * 6;
+            return new Line(p[o], p[o + 1], p[o + 2], p[o + 3], p[o + 4], p[o + 5]);
+        }
+    }
+
+    /// <summary>
+    /// Cuts segments where they meet and opens a gap of <paramref name="gapD"/> there.
+    /// Segments are already flattened to 6 doubles each, in the plane the caller wants
+    /// the contacts measured in -- the native side reads x/y only and carries z along.
+    /// </summary>
+    public static unsafe ShatterResult ShatterAtCrossings(
+        double[] segmentBuffer, int n, double gapD, double touchTol,
+        int[]? segmentOwner, bool testSelf)
+    {
+        if (n <= 0)
+            return new ShatterResult(new double[0], new int[0]);
+
+        if (gapD < 0.0)
+            throw new ArgumentOutOfRangeException(nameof(gapD), gapD, "gapD must be 0 or more.");
+
+        if (touchTol < 0.0)
+            throw new ArgumentOutOfRangeException(nameof(touchTol), touchTol, "touchTol must be 0 or more.");
+
+        if (segmentOwner != null && segmentOwner.Length != n)
+            throw new ArgumentException("segmentOwner needs one entry per segment.", nameof(segmentOwner));
+
+        var pieceCounts = new int[n];
+
+        // Optimistic first guess. The real bound is quadratic, so instead of allocating
+        // for a worst case almost no input reaches, the native side reports what it
+        // needed and we go again once with exactly that.
+        int capacity = 2 * n;
+        double[] pieces = new double[capacity * 6];
+        int total = 0;
+
+        fixed (double* seg = segmentBuffer)
+        fixed (int* counts = pieceCounts)
+        {
+            fixed (double* buf = pieces)
+            fixed (int* owner = segmentOwner)
+            {
+                NativeMethods.ShatterAtCrossings(seg, n, gapD, touchTol, owner, testSelf ? 1 : 0,
+                                                 buf, capacity, counts, &total);
+            }
+
+            if (total > capacity)
+            {
+                capacity = total;
+                pieces = new double[capacity * 6];
+                fixed (double* buf = pieces)
+                fixed (int* owner = segmentOwner)
+                {
+                    NativeMethods.ShatterAtCrossings(seg, n, gapD, touchTol, owner, testSelf ? 1 : 0,
+                                                     buf, capacity, counts, &total);
+                }
+            }
+        }
+
+        if (pieces.Length != total * 6)
+        {
+            var trimmed = new double[total * 6];
+            for (int k = 0; k < trimmed.Length; k++)
+                trimmed[k] = pieces[k];
+            pieces = trimmed;
+        }
+
+        return new ShatterResult(pieces, pieceCounts);
     }
 }

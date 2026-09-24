@@ -1,0 +1,361 @@
+{
+  "env": {
+    "timestamp": "2026-09-24T14:44:48",
+    "system": "Windows",
+    "release": "10",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 165 Stepping 2, GenuineIntel",
+    "toolchain_expected": "MSVC",
+    "python": "3.10.6",
+    "binary": {
+      "name": "pica_core.dll",
+      "present": true,
+      "size_bytes": 256000,
+      "sha256_prefix": "756e7af4075d83f7",
+      "mtime": "2026-09-24T08:34:04"
+    }
+  },
+  "heavy": true,
+  "records": [
+    {
+      "group": "shatter_at_crossings",
+      "name": "n500",
+      "axis": {
+        "n": 500,
+        "extent": 707,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 520,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.004065499873831868,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n1000",
+      "axis": {
+        "n": 1000,
+        "extent": 1000,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1037,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.014658699976280332,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n2000",
+      "axis": {
+        "n": 2000,
+        "extent": 1414,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 2090,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.05526110017672181,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n4000",
+      "axis": {
+        "n": 4000,
+        "extent": 2000,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 4160,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.22156460001133382,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n8000",
+      "axis": {
+        "n": 8000,
+        "extent": 2828,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 8342,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.9197601000778377,
+      "reps": 3
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n16000",
+      "axis": {
+        "n": 16000,
+        "extent": 4000,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 16663,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 3.4494310999289155,
+      "reps": 1
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "extent2000",
+      "axis": {
+        "n": 2000,
+        "extent": 2000,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 2046,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.056077699875459075,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "extent1000",
+      "axis": {
+        "n": 2000,
+        "extent": 1000,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 2153,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.056218700017780066,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "extent500",
+      "axis": {
+        "n": 2000,
+        "extent": 500,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 2584,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.057968299835920334,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "extent250",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 3820,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.06082839984446764,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "extent125",
+      "axis": {
+        "n": 2000,
+        "extent": 125,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 4721,
+        "vanished": 30,
+        "regrew": 1
+      },
+      "best_seconds": 0.11781969992443919,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "polyline_self0",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "polyline",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 3327,
+        "vanished": 1,
+        "regrew": 0
+      },
+      "best_seconds": 0.049791199853643775,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "polyline_self1",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "polyline",
+        "self_x": 1,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 3659,
+        "vanished": 1,
+        "regrew": 0
+      },
+      "best_seconds": 0.05118640000000596,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "gap0",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 5053,
+        "vanished": 0,
+        "regrew": 1
+      },
+      "best_seconds": 0.11338270013220608,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "gap2",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 3820,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.05896620010025799,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "gap8",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 8.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1991,
+        "vanished": 277,
+        "regrew": 0
+      },
+      "best_seconds": 0.05693490011617541,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "gap32",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 32.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 709,
+        "vanished": 1291,
+        "regrew": 0
+      },
+      "best_seconds": 0.05692010000348091,
+      "reps": 5
+    }
+  ]
+}
