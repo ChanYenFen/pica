@@ -15,15 +15,8 @@ public sealed class SortCurvesComponent : GH_Component
     // Contract: never change. Saved .gh files find this component by it.
     private static readonly Guid Id = new("30183340-903f-45f8-a5e5-d6509ffbb897");
 
-    // The largest n actually measured for curves: 50,000, in
-    // baseline-windows-amd64-20260914-sort_curves_prune_check-pruned-heavy,
-    // where a 20-pass solve takes 2.62 s.
-    //
-    // It was 16,000, from a build whose 2-opt tested every pair and needed ~12 s
-    // there. Pruning made that number meaningless -- 16,000 curves now finish in
-    // about 0.4 s -- so the warning would have fired, in orange, on work that
-    // ends before the user lets go of the mouse. A warning that cries wolf about
-    // instant results teaches people to ignore it.
+    // The largest n measured for curves, in
+    // baseline-windows-amd64-20260914-sort_curves_prune_check-pruned-heavy.
     private const int TestedLimit = 50_000;
 
     public SortCurvesComponent()
@@ -45,7 +38,7 @@ public sealed class SortCurvesComponent : GH_Component
         p.AddCurveParameter("Curves", "C", "Curves to sort, one branch per group.", GH_ParamAccess.tree);
         p.AddPointParameter("Start", "S",
             "Where travel starts. With Continuous on this seeds the first branch only; otherwise every branch. " +
-            "Defaults to the start of each branch's own first curve.",
+            "Defaults to the origin, as in the Python bridge.",
             GH_ParamAccess.item);
         p.AddBooleanParameter("Travel", "T", "Also output the travel moves as lines.", GH_ParamAccess.item, false);
         p.AddBooleanParameter("Flip", "F",
@@ -150,10 +143,10 @@ public sealed class SortCurvesComponent : GH_Component
                 largestBranch = curves.Count;
 
             // Each branch starts where the last one ended; without Continuous it falls
-            // back to Start, or to its own first curve when Start is unconnected.
+            // back to Start, or to the origin when Start is unconnected.
             Point3d from = continuous && cursor.IsValid ? cursor
                          : hasStart ? start
-                         : curves[0].PointAtStart;
+                         : Point3d.Origin;
 
             PicaCore.CurveSortResult result;
             try
