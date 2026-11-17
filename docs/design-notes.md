@@ -293,6 +293,181 @@ brought it back to parity, which is the most any method can do when the output
 is O(n²). Uniform scatter cannot reveal this, and the committed group still has
 no such case.
 
+### Point in curve, and where it cannot match Rhino's
+
+A cheaper answer for the case that actually comes up: many query points against
+a closed curve, all of them already in one plane. Grasshopper's own Point In
+Curve stays more general — it detects a plane per curve and decides the boundary
+analytically against the NURBS — and this does not cover those; it aims at the
+same semantics inside that narrower case, at a far lower cost per query point.
+This takes one closed curve and always will. Several curves is a *separate*
+function, the way Grasshopper splits Point In Curve from Point In Curves, and
+not a restriction to be lifted here: that one also reports which curve contains
+each point, and this export has no output for it. So it got its own export,
+`point_in_curves`, its own component and ABI 4, and `point_in_curve` refuses a
+polyline count other than 1 permanently rather than pretending the generality
+is there.
+
+**`point_in_curves` stops at the first containing curve in input order.** The
+two exports share one classification core and one validation path; the plural
+adds a loop over the polylines per point and an index output. A point several
+curves contain — nested curves, or two sharing an edge — answers for whichever
+is listed first, on the boundary or inside, and the loop stops there. That is
+the cheapest rule, since a hit ends the scan, and it is Rhino's: checked
+side by side on 2026-11-16 with a donut, outer at index 0 and hole at 1. A
+point in the hole is inside with index 0 from both components; a point in the
+ring, inside, index 0; a point on the outer, coincident, from both. Nothing
+combines parities across curves — Rhino treats every closed curve as its own
+test and answers inside when any one contains the point, and so does this.
+
+**The curve never crosses the boundary.** `point_in_curve` takes 2D vertices and
+2D query points, nothing else; the C# layer discretizes the curve and projects
+both into the working plane first. That keeps the native side free of CAD types,
+as every other export is, and means the projection is done once for all query
+points instead of once per test.
+
+**Discretization is by chord height, not by count.** `Curve.TryGetPolyline`
+first — a curve that is already a polyline gives its exact vertices and the
+discretization error is zero — otherwise `Curve.ToPolyline` with a chord-height
+tolerance. `DivideByCount` was rejected: equal spacing has no error bound, so
+nothing could be claimed about how far a classification near the boundary might
+be wrong. Chord height bounds it directly, which is what makes the tolerance
+argument meaningful.
+
+**The bounding-box rejection gives up nothing.** `dist_to_box` is a lower bound
+on the distance from a query point to every point of the polyline, because the
+polyline lies inside the box. Past `tol` the point can therefore be neither
+coincident with the boundary nor inside it, and the box decides it outright. The
+answer is the one a full scan would give — not a constant traded for speed, in
+the sense *Pruning must be provable* means.
+
+**`P'` is the point on the plane, not the point on the curve.** Rhino's own
+component outputs the query point projected onto the curve's plane, and this one
+matches it. A first version returned the nearest point on the *boundary*
+instead — a third, unrelated location — on the theory that it would serve the
+conformance test's "how far off the boundary was each disagreement". Two things
+were wrong with that. The reference for a disagreement with Rhino is the
+distance to the real NURBS curve, which `Curve.ClosestPoint` gives and the
+discretized polyline does not, so the number it produced was the one carrying
+the very error being explained. And it cost: the nearest point needs the full
+edge scan whether or not the bounding box had already answered, which disabled
+the rejection above for every query point. `P'` as the plane projection costs
+nothing — the C# layer computes it to call the native side at all — so
+`point_in_curve` returns only the classification, and the box rejection is live.
+
+**Tree matching differs from Rhino's with a flat list of curves.** `C` is item
+access and `P` is list access (the points are batched into one native call), so
+two flat curves give two branches, each testing every point. Rhino's component
+takes both as items, so its longest-list matching tests most points against the
+last curve only. Graft `C` and the two line up branch for branch — do that in
+any conformance comparison.
+
+**No per-curve plane.** Rhino's component detects a plane per curve. This one
+takes an optional `Plane` input and defaults to world XY, because
+`point_in_curves` has to measure every curve in one plane for containment
+between them to mean anything, and a per-curve plane would make that incoherent.
+
+**Where the answers will differ.** Two gaps, both known and neither fixable
+within this design:
+
+- *Coincident.* Rhino decides it analytically against the NURBS; here it is
+  "within the band of the discretized polyline". **The band is never narrower
+  than the chord tolerance** for a curve that had to be flattened. That floor
+  was added on 2026-11-16 after the first side-by-side in Rhino: a point placed
+  exactly on a circle came back *outside* with `T` at its default of 0, because
+  the arc bulges outward from the chord it was flattened to, and a 1e-9 band
+  around the chord does not reach it. The polygon is only known to within `Ct`
+  of the real boundary, so a point nearer than that cannot honestly be called
+  inside or outside, and calling it coincident is the one answer that is true.
+  A curve that is already a polyline has exact vertices and keeps `T` as given.
+  Past the band, inside and outside should agree with Rhino everywhere, so the
+  disagreements are expected to be points lying nearer the true boundary than
+  the discretization error — which is what the conformance test measures,
+  recording each disagreement's distance to the boundary rather than a bare
+  pass rate.
+- *Per-curve planes*, as above.
+
+**A collapsed projection is reported, not refused.** When the curve's plane is
+near perpendicular to the working plane, the projected polygon encloses almost
+no area and containment stops meaning anything. The export returns
+`PIC_WARN_FLAT_AREA` and still answers, rather than failing a whole solve over
+one degenerate curve. The threshold is relative to the polygon's own bounding
+diagonal, so it is scale free, and it can only raise a warning — never change a
+classification.
+
+**Why the crossing count is half open.** The span test is
+`(y0 > q.y) != (y1 > q.y)`, and neither comparison may be relaxed to `>=`. A
+ray through a vertex meets two edges there; an inclusive test counts both,
+flips the parity twice, and reports an interior point as outside. Half open
+gives the vertex to whichever edge has it as its lower end, so exactly one of
+the two counts. `test_ray_through_a_vertex_is_not_double_counted` is what holds
+this in place.
+
+The boundary is decided before the parity, by `nearest_on_polyline` against
+`tol`, so a point lying *on* an edge never reaches the crossing count and those
+strict comparisons are never asked to settle it.
+
+**Current state.** Both exports ship with their components, checked side by
+side against Rhino's pair on 2026-11-16, and their tests pass —
+`test_point_in_curve.py` for the core (validation, the box rejection, the
+boundary within the band, a ray through a vertex, a concave shape) and
+`test_point_in_curves.py` for what the plural adds (the index, input order,
+nesting, a shared edge). What is outstanding is in *Still open* below, not
+here — this section says how the thing works, and a second copy of the todo
+list is what let `src/gha/README.md` claim two shipped components while seven
+did.
+
+**Where the speed comes from.** Two things, and the second arrived a few hours
+after the first was measured. The plane transform happens once for the whole
+list rather than per test, and no per-curve plane is detected — that was the
+whole claim up to `20261116-point_in_curve-heavy`, where the classification
+itself was brute force: every query point inside the bounding box scanned all
+V edges twice, O(n·V), 35.8 ms natively at n=8,000 against V=1,000. The sweep
+below replaced that the same day; `20261116-point_in_curve-yindex-heavy` is
+the reading after it, 0.72 ms for the same row.
+
+### Why the point-in-curve scan is swept in y
+
+Both per-edge tests only ever care about edges near the query's height. The
+ray crosses an edge only if the edge's y-span contains `q.y`; an edge within
+`span` of `q` has `|dy| <= span`, so its y-span widened by `span` contains
+`q.y`. The widened condition covers both, so one active set serves both scans:
+query points are sorted by y, edges enter the set at `ymin - span` and leave
+past `ymax + span`, and each query runs the unchanged per-edge tests over the
+set alone. An edge never in the set could not have crossed the ray or come
+within the band, so the answer is the every-edge scan's, edge for edge — this
+is *Pruning must be provable*, not a heuristic. The coincident test also stops
+at the first edge within the band, because it answers yes or no, not a
+distance.
+
+A sweep rather than an interval tree or a y-bucketed grid for the reason
+shatter's broad phase is one: it is the idiom already in the repo, it has no
+tuning constant, and a grid's memory is V times the bins for an edge that
+spans them all — exactly the comb's edges.
+
+**Verified, not argued.** `test_point_in_curve_pruning.py` holds a plain
+Python scan of every edge, with the same per-edge arithmetic, and compares it
+with the native result over inputs built to crowd the places a wrongly
+skipped edge would show: points on edges, just inside and just outside the
+band in x and in y, level with a vertex and a band above and below it, a
+circle, a star, a comb, a tall thin box, four tolerances. With the sweep's
+exit height narrowed instead of widened — edges leaving the set while still
+within the band of points below them — 20 of 21 cases failed; restored, all
+pass. The plural is checked against the singular curve by curve on
+overlapping shapes, since it runs the same sweep per curve over the points
+earlier curves have not claimed, which is both the first-hit rule and the
+early stop.
+
+**What it bought, and what it did not.** On the circle, 50× at V=1,000 and
+412× at V=16,000, because the active set is 2 whatever V is; through Python
+the call is now bridge-bound, 0.72 ms of native work under 3.5 ms of
+marshaling. On the comb, 1.4×: every tooth spans the one band, so most of V is
+active at every query and the sweep has little to skip. That is why the shape
+axis was in the baseline before the sweep existed — the number says what the
+sweep did, not what the shape always was. A wider `tol` widens every edge's
+window and so the active set: `tol = 100` on a circle of radius 400 costs 2.1×
+the `tol = 0` row through Python, where before the sweep it cost nothing.
+
 ### Why results are only quoted from committed runs
 
 `docs/benchmarks.md` quotes nothing that is not backed by a file in
@@ -524,6 +699,25 @@ groups. The numbers exist; the reading of them does not.
   row because the bridge used to be under 0.1%; that reason expired with the
   pair loop. Add the row before optimising either side.
 
+- **`point_in_curve` is swept in y now, and the sawtooth is what is left.**
+  Done the same day the baseline was taken; see *Why the point-in-curve scan is
+  swept in y* and `docs/benchmarks.md`. What remains open is the shape the
+  sweep cannot help: a comb whose teeth all share one band keeps most of V
+  active at once and gained only 1.4×, against 50× for the circle. An index on
+  x as well — a grid, or sorting the active set — would cut it, but no real
+  job has produced that shape yet, so nothing is owed until one does.
+
+- **`point_in_curve` is bridge-bound by work, not by n** — the question was put
+  as "at small n" and that was the wrong variable. The bridge is a flat 0.45 µs
+  per query point (0.45 ms at n=1,000, 29.0 ms at 64,000) and does not move with
+  V, so the ratio is set by `scanned · V`: the algorithm is 98.1% of the call at
+  8,000 points against a 16,000-vertex curve, 91% at V=1,000, and 1.8% at 8,000
+  points that all fall past the bounding box. Moving the plane projection into
+  C++ would not touch any of this — it is per point and so is the marshaling it
+  would replace — so that move stays justified on architecture alone (the C#
+  layer should convert types, not do the maths), which is still worth admitting
+  rather than dressing up.
+
 ### Clustered sequencing for layered and zoned fabrication
 
 A separate algorithm, deliberately not folded into the sort components. They
@@ -587,6 +781,58 @@ Until that is answered, nothing should ship: a fixed k costs a constant factor
 that pruning's 45–113× can absorb, while a k that grows with branch size would
 undo it entirely. And it needs its own benchmark group before it ships, like
 everything else here.
+
+**Whether the partition also pays for itself depends on which half of the sort
+you look at, and the answer changed under us.** Splitting is not purely a cost
+where the sort is superlinear in n: the sub-problems are then cheaper per point
+than the whole, so the partition returns part of the candidate multiplier before
+any candidate is tried. Measured on `sort_points`, uniform, in
+`baseline-darwin-x86_64-20261114-sort_points+sort_curves`:
+
+| n | greedy only | with 2-opt |
+|---|---|---|
+| 1,000 | 1.1 ms | 4.3 ms |
+| 2,000 | 2.2 ms | 10.6 ms |
+| 4,000 | 5.0 ms | 19.3 ms |
+| 8,000 | 9.8 ms | 57.7 ms |
+| 16,000 | 19.6 ms | — |
+| 32,000 | 41.2 ms | — |
+| 64,000 | 80.6 ms | — |
+
+**The greedy walk is linear now, so partitioning it buys nothing.** Doubling n
+multiplies its time by 1.96–2.27× across the whole sweep, and 64,000 points as
+8 × 8,000 cost 78.4 ms against 80.6 ms in one call — a wash. That is the greedy
+pruning of 2026-11-06 (*Why the greedy walk keeps live counts in the static
+tree*) having removed exactly the superlinearity a partition would have
+exploited: before it, the same rows ran 40.9 ms at 8,000 and 1.57 s at 64,000,
+tripling per doubling.
+
+**2-opt is still superlinear, and it is the half that ships.** Every shipped
+caller passes `use_two_opt = 1`, so the right column is the relevant one. It
+rises 1.82–2.99× per doubling, and 8,000 points as 8 × 1,000 cost 34.4 ms
+against 57.7 ms — about 1.7×, not the 4.8× the greedy-only rows of the previous
+binary suggested. 1.7× funds one extra candidate seed, not four.
+
+**What is still unmeasured is the range that matters.** The 2-opt rows stop at
+8,000 because the larger ones need `--heavy`; 16,000 through 64,000 with 2-opt
+is where a partition would actually be used and is blank above. Run that before
+treating 1.7× as the figure — at these sizes 2 × 4,000 (1.49×) beats 4 × 2,000
+(1.36×), which is not monotone and is probably just noise.
+
+**The lesson worth keeping is about the previous version of this passage.** It
+quoted the 2026-10-01 binary, claimed roughly n^1.9, built a 4.8× table on it,
+and said in as many words that "the ratios, not the absolute times, are what the
+argument rests on, and they would survive a rerun on another binary." They did
+not survive it. The pruning that landed between the two runs made the measured
+half linear, and the table was also reading `two_opt=False` — the configuration
+nothing ships. Two faults, one cause: quoting a result file older than the
+binary in the tree. This is what *Why results are only quoted from committed
+runs* is for, and it caught the repository's own author inside one session.
+
+Two things none of this says. It is not an argument for parallelism — every row
+is one thread, and `Continuous` remains a serial dependency between groups
+whatever else changes. And it says nothing about tour quality at these sizes;
+the only quality numbers anywhere here are the 30-point ad-hoc ones above.
 
 ### Real geometry worth recording
 

@@ -336,4 +336,257 @@ internal static class PicaCore
 
         return new ShatterResult(pieces, pieceCounts);
     }
+
+    // point_in_curve's statuses, as native/point_in_curve.cpp defines them.
+    // Zero is OK and needs no name; below zero nothing was written. Only
+    // NotClosed is named: the checks below make the rest unreachable, and
+    // StatusMessage falls back to the number for anything that does arrive.
+    private const int PicWarnFlatArea =  1;
+    private const int PicErrNotClosed = -3;
+
+    /// <summary>
+    /// Classifies points against one closed curve, measured in <paramref name="plane"/>.
+    /// </summary>
+    /// <remarks>
+    /// The native side is 2D and knows nothing of curves or planes: the curve is
+    /// discretized and both it and the query points are flattened into the plane
+    /// here, once for all of them. <paramref name="tol"/> is how close to the boundary
+    /// counts as coincident, and <paramref name="chordTol"/> bounds how far the
+    /// discretized boundary may sit from the real one -- see design-notes.md,
+    /// "Point in curve, and where it cannot match Rhino's".
+    /// </remarks>
+    /// <returns>
+    /// <c>relationship</c>: 0 outside, 1 on the boundary, 2 inside, one per query
+    /// point. These are the integers Grasshopper's own Point In Curve reports in
+    /// <c>R</c>; they are NOT Rhino's <see cref="PointContainment"/>, which numbers
+    /// the same three states differently.
+    /// <c>projected</c>: each query point dropped onto the plane, which is where the
+    /// test actually happened -- the <c>P'</c> of Rhino's component. It costs nothing,
+    /// being computed to call the native side at all.
+    /// <c>collapsed</c>: the curve enclosed almost no area once projected, so
+    /// containment means nothing. The answers are still filled in; warn and carry on.
+    /// </returns>
+    public static unsafe (int[] relationship, Point3d[] projected, bool collapsed) PointInCurve(
+        Curve curve, IReadOnlyList<Point3d> queryPoints, Plane plane,
+        double tol, double chordTol)
+    {
+        if (curve == null)
+            throw new ArgumentNullException(nameof(curve));
+
+        CheckContainmentArgs(plane, tol, chordTol);
+
+        var verts = new List<double>();
+        int[] counts = { FlattenBoundary(curve, plane, chordTol, verts, out bool discretized) };
+        double span = EffectiveTol(tol, chordTol, discretized);
+
+        double[] query = ProjectQuery(queryPoints, plane);
+        int      n     = queryPoints.Count;
+        var relationship = new int[n];
+
+        int status;
+        fixed (double* vp = verts.ToArray())
+        fixed (int* cp = counts)
+        fixed (double* qp = query)
+        fixed (int* rp = relationship)
+        {
+            status = NativeMethods.PointInCurve(vp, cp, 1, qp, n, span, rp);
+        }
+
+        if (status < 0)
+            throw new InvalidOperationException(StatusMessage(status));
+
+        return (relationship, ReadBack(query, plane), status == PicWarnFlatArea);
+    }
+
+    /// <summary>
+    /// Classifies points against several closed curves, measured in <paramref name="plane"/>,
+    /// and says which curve contains each.
+    /// </summary>
+    /// <remarks>
+    /// Each point is tested against the curves in list order and stops at the first
+    /// that contains it, on the boundary or inside. Nested curves therefore answer
+    /// for whichever containing curve comes first in the list. Discretization and
+    /// projection are as for <see cref="PointInCurve"/>, once per curve.
+    /// </remarks>
+    /// <returns>
+    /// <c>relationship</c> and <c>projected</c> as for <see cref="PointInCurve"/>.
+    /// <c>index</c>: the containing curve's position in <paramref name="curves"/>, or -1
+    /// for a point none contains -- the <c>I</c> of Rhino's own Point In Curves.
+    /// <c>collapsed</c>: at least one curve enclosed almost no area once projected.
+    /// </returns>
+    public static unsafe (int[] relationship, int[] index, Point3d[] projected, bool collapsed) PointInCurves(
+        IReadOnlyList<Curve> curves, IReadOnlyList<Point3d> queryPoints, Plane plane,
+        double tol, double chordTol)
+    {
+        if (curves == null)
+            throw new ArgumentNullException(nameof(curves));
+        if (curves.Count == 0)
+            throw new ArgumentException("At least one curve is needed.", nameof(curves));
+
+        CheckContainmentArgs(plane, tol, chordTol);
+
+        var verts  = new List<double>();
+        var counts = new int[curves.Count];
+        bool anyDiscretized = false;
+        for (int c = 0; c < curves.Count; c++)
+        {
+            if (curves[c] == null)
+                throw new ArgumentNullException(nameof(curves), $"Curve {c} is null.");
+            counts[c] = FlattenBoundary(curves[c], plane, chordTol, verts, out bool discretized);
+            anyDiscretized |= discretized;
+        }
+        double span = EffectiveTol(tol, chordTol, anyDiscretized);
+
+        double[] query = ProjectQuery(queryPoints, plane);
+        int      n     = queryPoints.Count;
+        var relationship = new int[n];
+        var index        = new int[n];
+
+        int status;
+        fixed (double* vp = verts.ToArray())
+        fixed (int* cp = counts)
+        fixed (double* qp = query)
+        fixed (int* rp = relationship)
+        fixed (int* ip = index)
+        {
+            status = NativeMethods.PointInCurves(vp, cp, curves.Count, qp, n, span, rp, ip);
+        }
+
+        if (status < 0)
+            throw new InvalidOperationException(StatusMessage(status));
+
+        return (relationship, index, ReadBack(query, plane), status == PicWarnFlatArea);
+    }
+
+    private static void CheckContainmentArgs(Plane plane, double tol, double chordTol)
+    {
+        if (!plane.IsValid)
+            throw new ArgumentException("The plane is not valid.", nameof(plane));
+
+        if (tol < 0.0)
+            throw new ArgumentOutOfRangeException(nameof(tol), tol, "tol must be 0 or more.");
+
+        if (chordTol <= 0.0)
+            throw new ArgumentOutOfRangeException(nameof(chordTol), chordTol, "chordTol must be greater than 0.");
+    }
+
+    /// <summary>
+    /// The band within which a point counts as on the boundary. A discretized
+    /// boundary is only known to within <paramref name="chordTol"/> of the real one,
+    /// so a point nearer than that cannot honestly be called inside or outside --
+    /// a point exactly on a circle sits just outside the polygon inscribed in it.
+    /// The band is therefore never narrower than the discretization error. A curve
+    /// that was already a polyline has exact vertices and no such floor.
+    /// </summary>
+    private static double EffectiveTol(double tol, double chordTol, bool discretized)
+        => discretized ? Math.Max(tol, chordTol) : tol;
+
+    /// <summary>
+    /// Discretizes one closed curve, flattens it into the plane and appends its
+    /// vertices to <paramref name="into"/>, first repeated as last. Returns how many;
+    /// <paramref name="discretized"/> says whether the vertices are approximate.
+    /// </summary>
+    private static int FlattenBoundary(Curve curve, Plane plane, double chordTol, List<double> into,
+                                       out bool discretized)
+    {
+        // Checked here rather than left to the native guard: Curve.IsClosed is the
+        // authority, and it can answer for the curve rather than for its discretization.
+        if (!curve.IsClosed)
+            throw new ArgumentException("The curve must be closed for containment to mean anything.", nameof(curve));
+
+        Polyline boundary = Discretize(curve, chordTol, out discretized);
+
+        int start = into.Count;
+        foreach (Point3d p in boundary)
+        {
+            if (!plane.RemapToPlaneSpace(p, out Point3d local))
+                throw new ArgumentException("The curve could not be mapped into the plane.", nameof(plane));
+            into.Add(local.X);
+            into.Add(local.Y);
+        }
+
+        int written = into.Count - start;
+
+        // Guards the indexing in the fix-up as much as it rejects the input.
+        if (written < 6)
+            throw new ArgumentException(
+                $"The curve discretized to {written / 2} vertices, too few to enclose anything.",
+                nameof(curve));
+
+        // The ABI wants the first vertex repeated as the last. A closed curve's
+        // polyline normally arrives that way; appending costs one vertex where it
+        // does not, and the curve was already known to be closed above.
+        double x0 = into[start], y0 = into[start + 1];
+        if (x0 != into[into.Count - 2] || y0 != into[into.Count - 1])
+        {
+            into.Add(x0);
+            into.Add(y0);
+        }
+
+        int vertexCount = (into.Count - start) / 2;
+
+        // Three vertices that already close is a line out and back, enclosing
+        // nothing. Checked after the fix-up, so it catches that case rather than
+        // leaving it to the native guard.
+        if (vertexCount < 4)
+            throw new ArgumentException(
+                $"The curve discretized to {vertexCount} vertices, which enclose no area.", nameof(curve));
+
+        return vertexCount;
+    }
+
+    private static double[] ProjectQuery(IReadOnlyList<Point3d> queryPoints, Plane plane)
+    {
+        int n = queryPoints.Count;
+        var query = new double[2 * n];
+        for (int k = 0; k < n; k++)
+        {
+            if (!plane.RemapToPlaneSpace(queryPoints[k], out Point3d local))
+                throw new ArgumentException("A query point could not be mapped into the plane.", nameof(plane));
+            query[k * 2]     = local.X;
+            query[k * 2 + 1] = local.Y;
+        }
+        return query;
+    }
+
+    // The flattened query points, read back out of the plane: the point the
+    // classification actually answered for, which is what Rhino's P' reports.
+    private static Point3d[] ReadBack(double[] query, Plane plane)
+    {
+        var projected = new Point3d[query.Length / 2];
+        for (int k = 0; k < projected.Length; k++)
+            projected[k] = plane.PointAt(query[k * 2], query[k * 2 + 1]);
+        return projected;
+    }
+
+    /// <summary>Flattens a curve to a polyline whose deviation from it is bounded.</summary>
+    /// <remarks>
+    /// DivideByCount is deliberately not used: equal spacing has no error bound, so
+    /// nothing could be claimed about a classification near the boundary. A chord
+    /// height bounds it directly.
+    /// </remarks>
+    private static Polyline Discretize(Curve curve, double chordTol, out bool discretized)
+    {
+        // Already a polyline: its vertices are exact, so there is no error to bound.
+        if (curve.TryGetPolyline(out Polyline exact))
+        {
+            discretized = false;
+            return exact;
+        }
+
+        discretized = true;
+        // The zeros switch off every constraint but the chord height.
+        PolylineCurve? pc = curve.ToPolyline(0, 0, 0, 0, 0, chordTol, 0, 0, true);
+        Polyline? pl = pc?.ToPolyline();
+        if (pl == null)
+            throw new ArgumentException("The curve could not be discretized into a polyline.", nameof(curve));
+        return pl;
+    }
+
+    private static string StatusMessage(int status) => status switch
+    {
+        PicErrNotClosed => "The discretized curve is not closed, though the curve itself is. " +
+                           "Raise the tolerance, or report this: the discretization lost the closure.",
+        _               => $"point_in_curve refused the input (status {status}).",
+    };
 }

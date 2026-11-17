@@ -33,6 +33,7 @@ use 20, which adds tens of milliseconds at these sizes.
 | `shatter_at_crossings` | 16,000 segments | 42.3 ms | probably the Python bridge — no native measurement yet | `20261102-shatter-sweep-heavy` |
 | `redistribute_arc_lengths` | 3,657 output points | 124.3 µs | 87% bridge, 13% algorithm | `comparison.md` |
 | `build_turn_waypoints` | 182 waypoints | 41.45 µs | 98% bridge | `comparison.md` |
+| `point_in_curve` | 16,000 points, 1,000-vertex curve | 8.8 ms | ~84% bridge since the y sweep; was 79.8 ms and 9% bridge before it | `20261116-point_in_curve-yindex-heavy` |
 
 Source files are `benchmarks/results/baseline-windows-amd64-<source>.md`, or
 the file named.
@@ -57,6 +58,7 @@ how it behaved over that range on uniform data, not a complexity class.
 | `shatter_at_crossings` | n^1.09 | 500–16k | O(n²) | bounding boxes that overlap without touching: long segments, dense clusters. On a cross-hatch the output itself is O(n²), so nothing can do better | O(n + k), k = contacts — O(n²) on a cross-hatch |
 | `redistribute_arc_lengths` | linear in output, 4.6 ns per point natively | 102–3,657 out | O(n_out + corners) | — input length does not reach the native side at all | O(n_out) |
 | `build_turn_waypoints` | linear in waypoints, 4.5 ns each natively | 2–182 | O(waypoints) | small `theta_max_deg` on a sharp turn — the count is turn angle over the cap | O(waypoints) |
+| `point_in_curve` | n^1.02 in query points; V^0.26 natively in curve vertices on a convex curve | 1k–64k points, 100–16k vertices | O(n·V) | a curve whose edges share one y band — a sawtooth — keeps most of V active at every query; a convex curve keeps 2 | O(n + V) |
 
 **Other input shapes**, for the sorts — the same baseline also runs the
 synthetic fixtures. The hardest clustering measured costs up to 16% more than
@@ -370,3 +372,56 @@ Polylines — `self_x` off then on — went from 49.8 and 51.2 ms to 7.5 and 8.3
   No such case is in the group, so the run says nothing about it.
 - **Clustered input**, as for every other group. Overlap between boxes is
   exactly what clustering raises.
+
+## `point_in_curve` — before and after the y sweep
+
+Two runs the same day: `20261116-point_in_curve-heavy` with every scanned
+point reading all V edges twice, and `20261116-point_in_curve-yindex-heavy`
+after the sweep that hands each query only the edges near its height
+(design-notes, *Why the point-in-curve scan is swept in y*). `comparison.md`
+has the native column for the second; the first's is quoted below from its own
+run.
+
+**What the sweep did, by shape.** Native, 8,000 query points over the bounding
+box:
+
+| | V | before | after | gain |
+|---|---|---|---|---|
+| circle | 1,000 | 35.8 ms | 0.72 ms | 50× |
+| circle | 16,000 | 588 ms | 1.43 ms | 412× |
+| circle, 64,000 points | 1,000 | 289 ms | 7.0 ms | 41× |
+| comb | 1,000 | 38.7 ms | 27.2 ms | 1.4× |
+
+The circle's active set is 2 edges whatever V is, so V almost stops mattering:
+V^0.98 before, V^0.26 after over 100–16,000. The comb's teeth all span one
+band, so most of V is active at every query and the sweep has little to skip.
+That is the row the shape axis was put in the baseline for — recorded before
+the sweep, it says what the sweep did rather than what the shape always cost.
+
+**Through Python the call is now bridge-bound on a convex curve.** The bridge
+is a flat ~0.45 µs per query point either side of the sweep (3.4–3.6 ms at
+8,000), and it used to sit under 36 ms of work; now it sits over 0.7 ms:
+
+| query points, 8,000, V=1,000 | scanned | native | python | native % |
+|---|---|---|---|---|
+| over the bounding box | 8,000 | 0.71 ms | 4.24 ms | 16.6% |
+| over a square 3× as wide | 872 | 0.16 ms | 3.77 ms | 4.2% |
+| all interior | 8,000 | 0.68 ms | 4.38 ms | 15.5% |
+| all past the box | 0 | 0.045 ms | 3.44 ms | 1.3% |
+
+Before the sweep the same four rows read 91 / 53 / 92 / 2% native. The
+bounding-box rejection still answers a point past the box without reading an
+edge, at 553× before and 16× after — the sweep closed most of the gap it used
+to make. `scanned` stays recorded per row because the output cannot be read
+for it: a point the box rejected and a point scanned and found outside both
+come back `PIC_OUTSIDE`.
+
+**`tol` now costs something, where before it cost nothing.** Every edge's
+window in the sweep is widened by the band, so a wide band keeps more edges
+active: 4.4 ms at `tol = 0` against 9.0 ms at 100 through Python, on a circle
+of radius 400. Before the sweep the two rows were level (39.2 against
+35.6 ms), because every edge was read either way. The band still never changes
+an answer's correctness, only which edges have to be looked at to give it.
+
+**n stays linear**, 0.86 ms at 1,000 points to 37.0 ms at 64,000 through
+Python (n^1.02), and that line is now mostly the bridge.

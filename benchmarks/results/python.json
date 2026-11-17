@@ -1,6 +1,6 @@
 {
   "env": {
-    "timestamp": "2026-09-03T15:59:38",
+    "timestamp": "2026-11-16T11:57:28",
     "system": "Windows",
     "release": "10",
     "machine": "AMD64",
@@ -10,12 +10,12 @@
     "binary": {
       "name": "pica_core.dll",
       "present": true,
-      "size_bytes": 259072,
-      "sha256_prefix": "fd6ad632ec57ae5e",
-      "mtime": "2026-09-03T14:18:23"
+      "size_bytes": 279040,
+      "sha256_prefix": "fd1b56857adbd1cd",
+      "mtime": "2026-11-16T11:54:37"
     }
   },
-  "heavy": false,
+  "heavy": true,
   "records": [
     {
       "group": "redistribute_arc_lengths",
@@ -31,7 +31,7 @@
       "observed": {
         "out_n": 367
       },
-      "best_seconds": 1.6300007700920105e-05,
+      "best_seconds": 1.4299992471933365e-05,
       "reps": 5
     },
     {
@@ -48,7 +48,7 @@
       "observed": {
         "out_n": 367
       },
-      "best_seconds": 1.6899779438972473e-05,
+      "best_seconds": 2.2700056433677673e-05,
       "reps": 5
     },
     {
@@ -65,7 +65,7 @@
       "observed": {
         "out_n": 367
       },
-      "best_seconds": 1.8999911844730377e-05,
+      "best_seconds": 1.4699995517730713e-05,
       "reps": 5
     },
     {
@@ -82,7 +82,7 @@
       "observed": {
         "out_n": 367
       },
-      "best_seconds": 5.9999991208314896e-05,
+      "best_seconds": 2.3999717086553574e-05,
       "reps": 5
     },
     {
@@ -99,7 +99,7 @@
       "observed": {
         "out_n": 102
       },
-      "best_seconds": 3.1299889087677e-05,
+      "best_seconds": 7.6000578701496124e-06,
       "reps": 5
     },
     {
@@ -116,7 +116,7 @@
       "observed": {
         "out_n": 367
       },
-      "best_seconds": 1.6800127923488617e-05,
+      "best_seconds": 1.5000347048044205e-05,
       "reps": 5
     },
     {
@@ -133,7 +133,7 @@
       "observed": {
         "out_n": 1464
       },
-      "best_seconds": 4.7999899834394455e-05,
+      "best_seconds": 4.439987242221832e-05,
       "reps": 5
     },
     {
@@ -150,7 +150,7 @@
       "observed": {
         "out_n": 3657
       },
-      "best_seconds": 0.00012429989874362946,
+      "best_seconds": 0.00010219961404800415,
       "reps": 5
     },
     {
@@ -167,7 +167,7 @@
       "observed": {
         "out_n": 1464
       },
-      "best_seconds": 4.83999028801918e-05,
+      "best_seconds": 4.539964720606804e-05,
       "reps": 5
     },
     {
@@ -184,7 +184,7 @@
       "observed": {
         "out_n": 1465
       },
-      "best_seconds": 8.479971438646317e-05,
+      "best_seconds": 5.079992115497589e-05,
       "reps": 5
     },
     {
@@ -201,7 +201,7 @@
       "observed": {
         "out_n": 1462
       },
-      "best_seconds": 0.00013120006769895554,
+      "best_seconds": 7.300032302737236e-05,
       "reps": 5
     },
     {
@@ -218,7 +218,7 @@
       "observed": {
         "out_n": 1557
       },
-      "best_seconds": 0.0003756997175514698,
+      "best_seconds": 0.0002998998388648033,
       "reps": 5
     },
     {
@@ -235,7 +235,7 @@
       "observed": {
         "out_n": 1464
       },
-      "best_seconds": 4.700012505054474e-05,
+      "best_seconds": 4.439987242221832e-05,
       "reps": 5
     },
     {
@@ -252,7 +252,7 @@
       "observed": {
         "out_n": 714
       },
-      "best_seconds": 2.7399975806474686e-05,
+      "best_seconds": 2.5599729269742966e-05,
       "reps": 5
     },
     {
@@ -267,7 +267,7 @@
       "observed": {
         "out_n": 2
       },
-      "best_seconds": 0.012108999770134687,
+      "best_seconds": 0.011363000143319368,
       "reps": 5
     },
     {
@@ -282,7 +282,7 @@
       "observed": {
         "out_n": 2
       },
-      "best_seconds": 0.011527399998158216,
+      "best_seconds": 0.011269799899309874,
       "reps": 5
     },
     {
@@ -297,7 +297,7 @@
       "observed": {
         "out_n": 2
       },
-      "best_seconds": 0.016357399988919497,
+      "best_seconds": 0.012797100003808737,
       "reps": 5
     },
     {
@@ -312,7 +312,7 @@
       "observed": {
         "out_n": 2
       },
-      "best_seconds": 0.012557299807667732,
+      "best_seconds": 0.011876000091433525,
       "reps": 5
     },
     {
@@ -327,7 +327,7 @@
       "observed": {
         "out_n": 6
       },
-      "best_seconds": 0.013994900044053793,
+      "best_seconds": 0.013137400150299072,
       "reps": 5
     },
     {
@@ -342,7 +342,7 @@
       "observed": {
         "out_n": 12
       },
-      "best_seconds": 0.01710489997640252,
+      "best_seconds": 0.014762199949473143,
       "reps": 5
     },
     {
@@ -357,7 +357,7 @@
       "observed": {
         "out_n": 20
       },
-      "best_seconds": 0.024485699832439423,
+      "best_seconds": 0.01818049978464842,
       "reps": 5
     },
     {
@@ -372,7 +372,7 @@
       "observed": {
         "out_n": 92
       },
-      "best_seconds": 0.04538979986682534,
+      "best_seconds": 0.04244840005412698,
       "reps": 5
     },
     {
@@ -387,7 +387,7 @@
       "observed": {
         "out_n": 8
       },
-      "best_seconds": 0.014034399762749672,
+      "best_seconds": 0.013082799967378378,
       "reps": 5
     },
     {
@@ -402,7 +402,7 @@
       "observed": {
         "out_n": 20
       },
-      "best_seconds": 0.018867900129407644,
+      "best_seconds": 0.01725849974900484,
       "reps": 5
     },
     {
@@ -417,7 +417,7 @@
       "observed": {
         "out_n": 38
       },
-      "best_seconds": 0.0298893004655838,
+      "best_seconds": 0.023833199869841337,
       "reps": 5
     },
     {
@@ -432,7 +432,491 @@
       "observed": {
         "out_n": 182
       },
-      "best_seconds": 0.0828901999630034,
+      "best_seconds": 0.07211359962821007,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n1000",
+      "axis": {
+        "n": 1000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 1000,
+        "outside": 197,
+        "coincident": 0,
+        "inside": 803,
+        "status": 0
+      },
+      "best_seconds": 0.0008445000275969505,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n2000",
+      "axis": {
+        "n": 2000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 2000,
+        "outside": 390,
+        "coincident": 0,
+        "inside": 1610,
+        "status": 0
+      },
+      "best_seconds": 0.0013508996926248074,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n4000",
+      "axis": {
+        "n": 4000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 4000,
+        "outside": 841,
+        "coincident": 0,
+        "inside": 3159,
+        "status": 0
+      },
+      "best_seconds": 0.0023031998425722122,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n8000",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.004243199713528156,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n16000",
+      "axis": {
+        "n": 16000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 16000,
+        "outside": 3362,
+        "coincident": 0,
+        "inside": 12638,
+        "status": 0
+      },
+      "best_seconds": 0.008817199617624283,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n32000",
+      "axis": {
+        "n": 32000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 32000,
+        "outside": 6745,
+        "coincident": 0,
+        "inside": 25255,
+        "status": 0
+      },
+      "best_seconds": 0.017304900102317333,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n64000",
+      "axis": {
+        "n": 64000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 64000,
+        "outside": 13559,
+        "coincident": 0,
+        "inside": 50441,
+        "status": 0
+      },
+      "best_seconds": 0.03539079986512661,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "v100",
+      "axis": {
+        "n": 8000,
+        "v": 100,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 7995,
+        "outside": 1679,
+        "coincident": 0,
+        "inside": 6321,
+        "status": 0
+      },
+      "best_seconds": 0.004086300265043974,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "v250",
+      "axis": {
+        "n": 8000,
+        "v": 250,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 7997,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.0040619997307658195,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "v1000",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.004780299961566925,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "v4000",
+      "axis": {
+        "n": 8000,
+        "v": 4000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.00567879993468523,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "v16000",
+      "axis": {
+        "n": 8000,
+        "v": 16000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.011698399670422077,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "where_uniform",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.0043115997686982155,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "where_spread",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "spread",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 872,
+        "outside": 7305,
+        "coincident": 0,
+        "inside": 695,
+        "status": 0
+      },
+      "best_seconds": 0.0037706000730395317,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "where_inside",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "inside",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 0,
+        "coincident": 0,
+        "inside": 8000,
+        "status": 0
+      },
+      "best_seconds": 0.004375400021672249,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "where_outside",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "outside",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 0,
+        "outside": 8000,
+        "coincident": 0,
+        "inside": 0,
+        "status": 0
+      },
+      "best_seconds": 0.0034399996511638165,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "shape_circle",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.004218899644911289,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "shape_comb",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "comb",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1998,
+        "coincident": 0,
+        "inside": 6002,
+        "status": 0
+      },
+      "best_seconds": 0.03019209997728467,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "tol0",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.0041912999004125595,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "tol1",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 1.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1643,
+        "coincident": 65,
+        "inside": 6292,
+        "status": 0
+      },
+      "best_seconds": 0.0042594000697135925,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "tol10",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 10.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1412,
+        "coincident": 562,
+        "inside": 6026,
+        "status": 0
+      },
+      "best_seconds": 0.005300200078636408,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "tol100",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 100.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 223,
+        "coincident": 4228,
+        "inside": 3549,
+        "status": 0
+      },
+      "best_seconds": 0.008795400150120258,
       "reps": 5
     }
   ]

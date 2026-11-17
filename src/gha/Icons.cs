@@ -10,14 +10,15 @@ internal static class Icons
     public static readonly Bitmap SortCurves  = Load("sort_curves.png");
     public static readonly Bitmap SortPoints  = Load("sort_points.png");
 
-    // No artwork for these yet: Load returns null and Grasshopper draws its default
-    // icon, so the wiring can land before the drawing does. Dropping the PNG into
-    // Resources/ later is enough -- the csproj embeds that folder by wildcard.
     public static readonly Bitmap RedistributeArcLengths = Load("redistribute_arc_lengths.png");
     public static readonly Bitmap SampleCurvePoints   = Load("sample_curve_points.png");
     public static readonly Bitmap DivideCurves        = Load("divide_curves.png");
     public static readonly Bitmap BuildTurnWaypoints  = Load("build_turn_waypoints.png");
     public static readonly Bitmap ShatterCrossings    = Load("shatter_crossings.png");
+
+    public static readonly Bitmap PointInCurve        = Load("point_in_curve.png");
+    public static readonly Bitmap PointInCurves       = Load("point_in_curves.png");
+    public static readonly Bitmap BuildWaypoints      = Load("build_waypoints.png");
 
     private static Bitmap Load(string file)
     {

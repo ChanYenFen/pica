@@ -73,10 +73,10 @@ From `benchmarks/native/`:
 
 ```
 # Windows (x64 Native Tools Command Prompt)
-cl /std:c++17 /O2 /EHsc /MT bench_core.cpp ..\..\src\pica_core\native\redistribute_arc_lengths.cpp ..\..\src\pica_core\native\build_turn_waypoints.cpp /Fe:bench_core.exe
+cl /std:c++17 /O2 /EHsc /MT bench_core.cpp ..\..\src\pica_core\native\redistribute_arc_lengths.cpp ..\..\src\pica_core\native\build_turn_waypoints.cpp ..\..\src\pica_core\native\point_in_curve.cpp /Fe:bench_core.exe
 
 # macOS / Linux
-c++ -std=c++17 -O2 -o bench_core bench_core.cpp ../../src/pica_core/native/redistribute_arc_lengths.cpp ../../src/pica_core/native/build_turn_waypoints.cpp
+c++ -std=c++17 -O2 -o bench_core bench_core.cpp ../../src/pica_core/native/redistribute_arc_lengths.cpp ../../src/pica_core/native/build_turn_waypoints.cpp ../../src/pica_core/native/point_in_curve.cpp
 ```
 
 It prints JSON on stdout; redirect it to keep a record:
@@ -92,7 +92,7 @@ later; that is not attempted yet.
 ## Comparing the two
 
 ```
-python benchmarks/python/run.py build_turn_waypoints redistribute_arc_lengths --out benchmarks/results/python
+python benchmarks/python/run.py build_turn_waypoints redistribute_arc_lengths point_in_curve --heavy --out benchmarks/results/python
 benchmarks/native/bench_core > benchmarks/results/native.json
 python benchmarks/compare.py benchmarks/results/native.json benchmarks/results/python.json
 ```
