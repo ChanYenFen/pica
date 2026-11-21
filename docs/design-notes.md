@@ -718,6 +718,308 @@ groups. The numbers exist; the reading of them does not.
   layer should convert types, not do the maths), which is still worth admitting
   rather than dressing up.
 
+### Coverage path: fill a region, hide the travel
+
+Started 2026-11-17 on the `coverage-path` branch. The problem comes from
+tatami embroidery: fill a closed region with scan lines, and join the runs
+into one continuous stitch path where every travel move between runs is
+later covered by stitching, so it never shows. **There are no trims**
+(Fen's rule): a travel that cannot be hidden is shown, as little as
+possible. The same structure is coverage path planning in robotics, and the
+"minimise the visible length, then the travel" objective is the shape of
+"minimise vias, then wirelength" in routing.
+
+An earlier pixel version exists outside this repo (`ml_medial_axis`,
+A* on a mask). It is not carried over because its coverage test was
+wrong in a way that matters: it rasterised the stitch *polylines*, so with
+a line spacing of 2 pixels every other row counted as uncovered, and
+vertical travels were half "visible" by construction. Coverage is an
+*area* property — the union of the cells not yet stitched — and that is
+what makes a vector version both correct and fast: a travel only needs a
+path through the unstitched cells, found on a graph of a few hundred
+cells rather than a few hundred thousand pixels.
+
+**Stage 1, landed: `coverage_path.decompose`.** Boustrophedon cut into
+monotone cells along a sweep direction, with portals (the open scanline
+interval two cells share) as the adjacency. The cut reads each slab between
+two vertex heights at its midpoint, so no scanline ever meets a vertex and
+the usual degeneracies cannot occur; two rings sharing an edge are merged
+into one span because even-odd cancels the edge. Verified by tiling (cell
+areas sum to the region's), monotonicity, portal symmetry, and a pinch
+(two cells touching at a point) producing no portal.
+
+**Stage 2, landed: `coverage_path.fill_cells`.** A zig-zag per cell,
+walked four ways: from the left or the right end of the lowest line, and
+each of those backwards. Between them the four walks enter at all four
+corners of the cell, whatever the parity of the line count; forward and
+reverse alone reach only two. The mirror costs nothing on the fabric:
+Ink/Stitch (`adjust_stagger` in `lib/stitches/fill.py`) puts every
+penetration on a lattice fixed to the canvas, so a row's direction moves
+only its two end stitches, and its legacy fill exposes the same choice as
+`flip` and `reverse`. Two further decisions worth keeping. The lines sit on one
+global grid (`phase + k * spacing` in the sweep frame) for every cell,
+not on a grid started at each cell's bottom, so lines of neighbouring
+cells are collinear across a portal and the tatami rows read as one
+surface. And the join between two consecutive lines follows the cell's
+side chain through any vertices between them rather than cutting
+straight across: a monotone cell may still bend inward on one side, and
+the chord would leave it.
+
+*Two ways to link the lines.* `link=ZIGZAG` is the above. `link=ONE_WAY`
+runs every line the same direction and joins the end of one to the start
+of the next straight across the cell, as a production embroidery file Fen
+read does (rows one way, a stitched diagonal back). Linking lines is a
+general step, the zig-zag/one-way choice CNC pocketing and print infill
+also offer, so it is an option on the fill, not a second component.
+The lines are identical either way. A diagonal that a side bends into
+takes the shortest way round, through the row vertices (a visibility
+search climbing between the two heights; the cell's sides are straight
+between row heights, so checking the crossing at each of them is exact).
+The four walks still enter at the four corners, and each leaves at the
+corner across from its entry whatever the line count, so `plan` needs no
+change: on the U, the donut and the comb it reaches the exhaustive optimum
+with either link. `hatch_region` is `decompose` then `fill_cells`, with
+`gh/hatch_region_component.py` outputting cells, lines per cell and
+linked paths.
+
+**Stage 3, landed: `coverage_path.travel`.** The travel always exists on a
+connected region. Hiding it is the first priority, not a constraint: a
+link's cost is `(visible length, length)`, compared in that order, where
+visible is the part outside the unstitched cells. So the path keeps to
+unstitched cells whenever they join the two ends, and otherwise crosses
+stitched ones by the least visible length the graph allows;
+`visible_length` reports it. The first version made hiding a hard
+constraint and returned `None` (a trim) when it failed; Fen ruled trims
+out, and the Ink/Stitch tatami fill (`lib/stitches/tatami_fill.py`) works
+the same way: its underpath travel is preferred, never required, with a
+visible path as the fallback.
+
+*Where in the cell it runs* was the question. The first version was the
+exact shortest path in the unstitched union (visibility graph over the cell
+vertices, Dijkstra), and it was wrong for the fabric: a shortest path hugs
+the corners, and on a donut it ran straight over the hole's corner. A
+thread along the edge of a hole shows; the pixel version's `center_bias`
+existed for the same reason. A clearance bound was tried next — bend
+points pushed in from the corners, a waiver near the two ends — and
+abandoned in the same hour: leaving the boundary at a shallow angle
+violated the bound beyond the waiver, so most travels between fill ends
+failed, and fixing that needed departure nodes and more special cases.
+
+What replaced it is Fen's suggestion and is simpler than both: route
+through the **midpoints of the fill lines**. Line to line within a cell,
+and from a cell's last line through the midpoint of a portal into the
+neighbour's first, then Dijkstra over that graph. The fill lines are the
+data that already say where the middle of each cell is, so the travel is
+central by construction, needs no clearance parameter, and cannot touch a
+boundary corner. Every link is still checked to lie inside the unstitched
+union, so a cell that bends sharply between two lines drops the link
+rather than letting the path out. The two ends attach to the midpoint of
+the line they lie on (a fill's entry and exit do), else to the nearest
+midpoint in sight; there is no direct end-to-end link, because between two
+fill ends that line can run along the boundary. One more exclusion fell
+out of the donut test: when the grid lands a fill line on a cell's top or
+bottom row and that row is a hole's edge, the line's midpoint is on the
+boundary, so such lines are left out of the graph.
+
+Routing through midpoints has one visible cost: doubling back. Two fill
+ends one line apart on the same side of a cell were joined by going out
+to the middle and back, five units for a one-unit hop. A shortcut pass
+fixes it with a local rule Fen proposed: from each point, jump to the
+farthest later point that is nearer than the next hop, provided the jump
+stays in the region and shows no more than the stretch it replaces. The
+bound is what keeps it safe — a jump is never longer than the hop it
+replaces, so it cannot grow into a long run along the boundary, and the
+inside check still refuses a hop across a notch. The exact version stays
+as `shortest_travel`: the lower bound a travel's length is judged against,
+not the travel itself.
+
+Two cells that touch only at a point share no portal, so the midline
+cannot cross between them. For that case `travel` falls back to the same
+cost over the cells' corners, which passes through the point contact; it
+hugs the boundary, which is why it is the fallback and not the rule. Only
+start and goal in separate pieces of the region raise.
+
+The travel also has to cross the cell it leaves: the last fill line stops
+inside it, below its top row. The component counts `from_cell` as
+unstitched, so that stretch, which rides along fresh rows, is not charged
+as visible. Whether it should be is a question for the ordering stage.
+
+**Stage 4, landed: `coverage_path.plan`.** Returns a `Plan`: the order
+as `(cell, walk)` pairs, and the path as pieces, fills and travels
+alternating, each starting where the last ended; `path` joins them. The
+Grasshopper side is `gh/plan_coverage_component.py`.
+
+*What counts as visible.* Everything outside the cells still to come,
+the cell just finished included. The first version let a travel ride
+free over the cell just finished, on the argument that it runs along
+fresh rows; in Grasshopper that showed as travels straight back across a
+whole cell, at zero cost, and Fen ruled it visible. One exception keeps
+the count honest the other way: the step from a cell's top or bottom
+line across a portal to the neighbour's nearest line is the fill's own
+step between rows, so it is hidden while either cell is still to come.
+Without it, every move between cells showed a stub up to one spacing
+long, and three harmless stubs outranked one real travel across fresh
+stitching. The step is straight across, or slanted 45 degrees inward
+when straight would pass through a corner of the outline, and only from
+an end that lies over the other line. `visible_length` applies the same
+rule, which is why it takes the fills.
+
+*No travel through a corner.* Every segment the router uses, links,
+attachments and shortcuts alike, is refused if a corner of the outline
+lies inside it. The earlier tests only checked a path's points against
+the hole's edges; checking segments found shortcuts sliding along a
+notch's floor through its corner.
+
+*How the order is found.* A greedy seed: from where the needle is, the
+cheapest next `(cell, walk)` by the travel to its entry (with no start
+given, the first cell's forward walk). One seed only: trying every first
+`(cell, walk)` cost 4n greedy runs, and the local search below can move
+any cell to the front anyway. The greedy alone was not
+enough once the cell just left counted: it picks a walk by its entry and
+ignores where it exits, so it walked a comb's prong up and then came back
+down it. Two pieces fix that. For a fixed order the best walks are exact:
+the cells still to come at each travel depend on the order alone, so a
+travel's cost depends only on the walk it leaves and the walk it enters,
+and a shortest path through four states per cell finds the best walks
+(checked against all 4^n on every order of the comb). A local search
+then moves and swaps cells in the order, costing each order that way,
+until a full cycle through the moves finds nothing better; after an
+improvement it carries on from the next move rather than starting over,
+and an order changed only after position i reuses the shortest-path rows
+before i. On the U, the donut and the comb at four
+spacings, every plan shows nothing, and on the three small enough to
+enumerate, the plan's cost equals the best over every order and walk.
+
+*How far from the best it was, and what closed it.* Enumeration stops at
+about six cells. A subset DP over `(stitched set, last cell, walk)` is
+exact further, because a travel's cost depends only on where it leaves,
+where it enters and the cells not stitched yet, the complement of the
+set; it agrees with enumeration and reaches about eleven cells in ten
+seconds (`_subset_dp` in the tests). Against it, on combs, rows of holes
+and a band toothed on both sides, 5 to 11 cells, two angles, both links
+(28 runs, ad hoc): every plan showed nothing, as the optimum does, but
+14 of the 28 travelled 0.6–37% more. Moving one cell or swapping two
+cannot take a run of neighbouring cells elsewhere together, since each
+single step out of the run costs more. Adding moves of a run of two or
+three cells (as it was or reversed) and reversals of a stretch left 6
+runs above the optimum; restarting the search from a shaken copy of the
+best order (cut in four, middle two swapped) 5 times left one, 20 times
+none. The restarts are `kicks`, a parameter: they trade time for
+travel, so the caller chooses. `test_plan_reaches_the_subset_dp_optimum`
+runs 20 and fails with 0.
+
+The larger moves cost time: about 5,000 orders per round on 30 cells
+against 1,300, so a 23-cell flower Fen tested went from about 20 s to over
+a minute with no kicks, and 20 kicks on a 30-cell one took 325 s (for
+travel 4.7% shorter than none). Three
+changes that leave every result identical (checked on the 28 runs and,
+step by step, on the flower) won most of it back:
+
+- A candidate order differs from the current one only between its first
+  and last changed positions; after them the cells and the cells still to
+  come are the same, so its cost is the changed rows plus a backward table
+  of the current order (`_spliced_cost`, `_backward`), not a pass to the
+  end.
+- A candidate is dropped, before any travel is costed, when it provably
+  cannot win: the rows before the change, plus a floor for each travel in
+  the changed stretch, plus the cheapest finish. The floor is the shortest
+  travel between the two cells with every cell still to come, so nothing
+  shows and only length counts; no travel is shorter, since all run on
+  one graph. A straight-line floor dropped almost nothing; this one cut
+  the travels costed by more than half. Floors are taken per term, not as
+  the lexicographic least, so the bound holds within `tol`.
+- Dijkstra's per-link visible sum is inlined.
+
+The 30-cell flower without kicks: 17.8 s with the larger moves before
+these, 9.8 s after; 4.1 s with only single moves and swaps (ad hoc, one
+run each, timings varying by a third between runs). Dropping runs of
+three or reversals saves under a quarter of that and costs a little
+travel on the small shapes, so all moves stay. `kicks` defaults to 0 to keep a region of that size near half
+a minute in Python; the C++ port is what would make 20 affordable.
+
+*What made it fast enough.* The travel graph is built once per plan, and
+each link is stored as its pieces, cut at cell edges and tagged with the
+cells each piece lies in: the visible length for any stitched set is a
+sum over pieces. Caching every segment's pieces, every route's costs,
+and stopping Dijkstra once all its goals are settled brought a 13-cell
+comb with 250 fill lines to 2.2 s (ad hoc).
+
+A flower-like region (30 cells, 7 holes, about 1400 outline vertices)
+then took an estimated 20+ minutes. Four changes brought it to about
+10 s at 212 fill lines and 27 s at 423 (ad hoc), every plan still
+showing nothing:
+
+- Geometry queries (does a segment leave the region, touch a corner,
+  which cells hold it) test bounding boxes first, cells then edges,
+  instead of every edge: building the graph went from 9.5 s to 0.6 s.
+  Same answers.
+- Each cell's chain of line midpoints is folded into one link carrying
+  its points, unfolded only where a start or goal attaches. Searches run
+  over a few nodes per cell; `test_folding_the_midline_keeps_every_cost`
+  checks every cost against the unfolded graph.
+- The single greedy seed and the cycling local search above. These can
+  change the plan; the exhaustive-optimum tests still hold.
+
+Tried and reverted: one search per start costing every cell entry at
+once. It cannot stop early at its goals and was two to three times
+slower.
+
+One fill bug surfaced here: a grid line exactly on a portal was laid in
+both cells, so the row would be stitched twice. The cell below now stops
+short of it.
+
+A travel bug followed from it. Where a cell rests on two portals and a
+grid line lies on them, the link from one portal's midpoint to that
+line's midpoint runs through the outline corner between the portals and
+is refused, cutting the lower cell off the midline: every travel to it
+took the slow corner fallback. A portal now links to the nearest midline
+node it can reach, usually the same one as before.
+
+Steps of no length made Plan Coverage's curves invalid in Rhino. They
+came from `shortcut` appending the goal beside a point it coincided
+with, and from fill corners a hair (1e-11) off a grid line on a
+flattened curve. Both are now dropped or merged within `tol`.
+
+*Which stages are components.* Each stage had its own GHPython component
+while it was being built, so it could be checked in Grasshopper on its
+own. Only two answer a general question and ship: Hatch Region (cells,
+their lines, linked paths) and Plan Coverage (the whole path). The
+Decompose Region, Fill Cells and Travel Cells components were removed;
+their functions stay in the module, covered by the tests.
+
+**The C++ port.** `native/coverage_path.cpp` mirrors the module function
+for function and is what the Plan Coverage and Hatch Region components
+call; the Python stays as the reference. It replays the reference step
+for step, not just to the same cost: Dijkstra's heap compares the same
+(visible, length, node) triples, adjacency lists are built in the same
+order, and the kicks draw from a copy of Python's `random.Random(0)` and
+`sample`, so ties fall the same way. Two things keep the arithmetic
+identical on every platform. Lengths are `sqrt(dx*dx + dy*dy)` on both
+sides, not `hypot`: sqrt is correctly rounded everywhere, while CPython's
+`hypot` and each C library's differ in the last place, and a tie between
+collinear paths fell the other way on macOS arm64. And clang and g++
+build with `-ffp-contract=off`: a fused multiply-add rounds once where
+Python rounds twice. `tests/test_coverage_native.py`
+checks the same cells, lines and walks on ten shapes at four angles, and
+the same order, pieces and visible lengths for every plan on eight. On
+the 30-cell flower without kicks it runs 0.77 s against 8.0 s; with 20
+kicks, 9.6 s (ad hoc). A result comes back as a handle with numbered
+fields, since its size is not known before the run.
+
+One thing the port made visible: with 20 kicks the flower's search cost
+fell (1206 to 1149) but its travel after `shortcut` rose (1082 to 1121).
+The search costs travels before the shortcut is applied, so it optimises
+a slightly different length from the one stitched. Open.
+
+**Still to do.** The gap beyond eleven cells is unknown: the flower's
+4.7% from kicks says the search without them was not at the optimum
+there, not how far the search with them is. Whether learning has a role
+is decided by that gap, on regions the DP cannot reach, not before.
+C# components for Plan Coverage and Hatch Region, calling the two
+exports. Stitch placement on a lattice fixed to the plane is a separate
+topic (points on a grid, then the points on a curve), not a stage of
+this one.
+
 ### Clustered sequencing for layered and zoned fabrication
 
 A separate algorithm, deliberately not folded into the sort components. They

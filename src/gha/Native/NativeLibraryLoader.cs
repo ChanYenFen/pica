@@ -30,7 +30,7 @@ internal static class NativeLibraryLoader
 
     // Must equal pica_abi_version() in src/pica_core/native/abi_version.cpp,
     // which says when to bump it. A binary with another version is refused.
-    private const int AbiVersion = 4;
+    private const int AbiVersion = 5;
     private const string AbiVersionExport = "pica_abi_version";
 
     private static readonly object Gate = new();
