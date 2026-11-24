@@ -22,6 +22,17 @@
 #include <unordered_map>
 #include <vector>
 
+// sin and cos each called alone, as Python's math does. Called side by side,
+// clang fuses them into __sincos_stret, which on macOS arm64 can differ from
+// sin and cos in the last bit; a call it cannot see into stops the fusion.
+#if defined(_MSC_VER)
+#define PICA_NOINLINE __declspec(noinline)
+#else
+#define PICA_NOINLINE __attribute__((noinline))
+#endif
+static PICA_NOINLINE double sin_alone(double a) { return std::sin(a); }
+static PICA_NOINLINE double cos_alone(double a) { return std::cos(a); }
+
 #if defined(_WIN32)
     #define DLL_EXPORT __declspec(dllexport)
 #else
@@ -40,10 +51,10 @@ const int CP_ERR_RING_TOO_SHORT = -3;  // "a ring needs at least three distinct 
 const int CP_ERR_NO_HEIGHT = -4;       // "the region has no height along the sweep direction"
 const int CP_ERR_ODD_CROSSINGS = -5;   // "a scanline crossed the boundary an odd number of times..."
 const int CP_ERR_SPACING = -6;         // "spacing must be greater than 0"
-const int CP_ERR_LINK = -7;            // "link must be ZIGZAG (0) or ONE_WAY (1)"
+const int CP_ERR_LINK = -7;            // "link must be ZIGZAG (0), ONE_WAY (1) or ONE_WAY_SEAMS (2)"
 const int CP_ERR_INTERNAL = -99;       // out of memory or an unexpected failure
 
-const int ZIGZAG = 0, ONE_WAY = 1;
+const int ZIGZAG = 0, ONE_WAY = 1, ONE_WAY_SEAMS = 2;
 
 struct Pt {
     double x, y;
@@ -248,7 +259,7 @@ std::vector<Pt> strip_closing(const std::vector<Pt>& ring) {
 Decomposition decompose(const std::vector<std::vector<Pt>>& rings, double angle, double tol) {
     if (tol < 0.0)
         throw Error{CP_ERR_NEGATIVE_TOL};
-    double c = std::cos(-angle), s = std::sin(-angle);
+    double c = cos_alone(-angle), s = sin_alone(-angle);
     std::vector<Edge> edges;
     Decomposition dec;
     for (const auto& ring : rings) {
@@ -272,7 +283,7 @@ Decomposition decompose(const std::vector<std::vector<Pt>>& rings, double angle,
     std::vector<PortalRow> portal_rows;
     link_slabs(trapezoids, levels, tol, cells_rows, portal_rows);
 
-    double cb = std::cos(angle), sb = std::sin(angle);
+    double cb = cos_alone(angle), sb = sin_alone(angle);
     for (auto& rows : cells_rows) {
         Cell cell;
         for (const Pt& p : rows_to_outline(rows))
@@ -450,25 +461,75 @@ std::vector<Pt> one_way(const std::vector<Row>& rows, const std::vector<Line>& l
     return pts;
 }
 
+// _seam_lines: ONE_WAY_SEAMS' extra line below (side 0) and above (side 1)
+// each cell, through the middle of each portal band, owned by the cell that
+// holds the middle.
+struct Seams {
+    bool has[2] = {false, false};
+    Line line[2];
+};
+
+std::map<int, Seams> seam_lines(const Decomposition& dec, const std::vector<std::vector<Line>>& lines,
+                                double tol) {
+    std::map<int, Seams> out;
+    for (const Portal& p : dec.portals) {
+        int a = p.cell_a, b = p.cell_b;
+        if (lines[a].empty() || lines[b].empty())
+            continue;
+        double y_lo = lines[a].back().y, y_hi = lines[b].front().y;
+        double y_mid = 0.5 * (y_lo + y_hi);
+        if (y_hi - y_lo <= tol)
+            continue;
+        double y_portal = dec.cells[b].rows[0].y;
+        int owner = y_mid <= y_portal + tol ? a : b;
+        int side = owner == a ? 1 : 0;
+        Seams& pair = out[owner];
+        if (pair.has[side])
+            continue;
+        double xl, xr;
+        if (interval_at(dec.cells[owner].rows, y_mid, xl, xr) && xr - xl > tol) {
+            pair.has[side] = true;
+            pair.line[side] = {y_mid, xl, xr};
+        }
+    }
+    return out;
+}
+
 std::vector<Fill> fill_cells(const Decomposition& dec, double spacing, double phase, int link,
                              double tol) {
     if (!(spacing > 0.0))
         throw Error{CP_ERR_SPACING};
-    if (link != ZIGZAG && link != ONE_WAY)
+    if (link != ZIGZAG && link != ONE_WAY && link != ONE_WAY_SEAMS)
         throw Error{CP_ERR_LINK};
-    double cb = std::cos(dec.angle), sb = std::sin(dec.angle);
+    double cb = cos_alone(dec.angle), sb = sin_alone(dec.angle);
     std::set<int> has_above;
     for (const Portal& p : dec.portals)
         has_above.insert(p.cell_a);
-    std::vector<Fill> fills;
-    for (size_t i = 0; i < dec.cells.size(); ++i) {
-        const std::vector<Row>& rows = dec.cells[i].rows;
+    size_t n = dec.cells.size();
+    std::vector<std::vector<Pt>> zig_pts(n), zig_mirrored(n);
+    std::vector<std::vector<Line>> zig_lines(n);
+    for (size_t i = 0; i < n; ++i) {
         bool drop_top = has_above.count((int)i) > 0;
-        std::vector<Pt> pts, mirrored;
-        std::vector<Line> lines, unused;
-        zigzag(rows, spacing, phase, tol, true, drop_top, pts, lines);
-        zigzag(rows, spacing, phase, tol, false, drop_top, mirrored, unused);
-        if (link == ONE_WAY) {
+        std::vector<Line> unused;
+        zigzag(dec.cells[i].rows, spacing, phase, tol, true, drop_top, zig_pts[i], zig_lines[i]);
+        zigzag(dec.cells[i].rows, spacing, phase, tol, false, drop_top, zig_mirrored[i], unused);
+    }
+    std::map<int, Seams> seams;
+    if (link == ONE_WAY_SEAMS)
+        seams = seam_lines(dec, zig_lines, tol);
+    std::vector<Fill> fills;
+    for (size_t i = 0; i < n; ++i) {
+        const std::vector<Row>& rows = dec.cells[i].rows;
+        std::vector<Pt> pts = zig_pts[i], mirrored = zig_mirrored[i];
+        std::vector<Line> lines = zig_lines[i];
+        if (link == ONE_WAY || link == ONE_WAY_SEAMS) {
+            auto s = seams.find((int)i);
+            if (!lines.empty() && s != seams.end()) {
+                if (s->second.has[0])
+                    lines.insert(lines.begin(), s->second.line[0]);
+                if (s->second.has[1])
+                    lines.push_back(s->second.line[1]);
+            }
             pts = one_way(rows, lines, true, tol);
             mirrored = one_way(rows, lines, false, tol);
         }
@@ -1888,11 +1949,11 @@ enum Field {
     F_WALK_COUNTS = 4,   // int, 4 per cell: point count of each walk
     F_WALK_POINTS = 5,   // double, x y per point, walk after walk, cell after cell
     // coverage_plan only:
-    F_ORDER = 6,         // int, cell then walk, per cell in the order stitched
+    F_ORDER = 6,         // int, cell then walk, per cell in the order filled
     F_PIECE_KINDS = 7,   // int, per piece: 0 fill, 1 travel
     F_PIECE_COUNTS = 8,  // int, per piece: point count
     F_PIECE_POINTS = 9,  // double, x y per point, piece after piece
-    F_PIECE_VISIBLE = 10,  // double, per piece: travel no stitching covers
+    F_PIECE_VISIBLE = 10,  // double, per piece: travel no filling covers
     F_COUNT = 11
 };
 
@@ -1994,7 +2055,7 @@ DLL_EXPORT int coverage_hatch_region(const double* ring_xy, const int* ring_coun
     }
 }
 
-// The whole stitch path over a region: coverage_path.plan after hatch_region.
+// The whole path over a region: coverage_path.plan after hatch_region.
 // Arguments as coverage_hatch_region, plus
 //   start  x y where the needle starts, or null to let the plan choose
 //   kicks  restarts of the order search; see coverage_path.plan

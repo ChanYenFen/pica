@@ -18,8 +18,8 @@ reading front to back.
 Tests answer "is it correct"; benchmarks answer "what does it cost, and where".
 Timings are machine- and load-dependent, so they make bad assertions — nothing
 under `benchmarks/` runs in `pytest` and nothing there can fail a build. The
-correctness suite stays fast (0.06 s) precisely because no large dataset is
-allowed into `tests/fixtures/`.
+correctness suite stays quick (546 tests in about 20 s on windows-amd64, 2026-11-24) because
+no large dataset is allowed into `tests/fixtures/`.
 
 ### Why two harnesses
 
@@ -138,7 +138,7 @@ The second was density, and it is the more interesting one. Every sweep packed
 more segments into the same 1000×1000 square, so n and density rose together —
 and windowed's window is the K *nearest* edges, whose physical reach shrinks as
 density rises. `sort_curves_density` grew the extent as √n instead, holding
-segments per unit area fixed (also the realistic case: more stitches usually
+segments per unit area fixed (also the realistic case: more fills usually
 means a bigger design, not a tighter one). Density explained about a third of
 the degradation at 50,000 — 18.6% became 13.3% — and no more. The gap still
 roughly doubles from 12,000 to 50,000 with density held constant.
@@ -288,7 +288,7 @@ segments at shallow angles — and no such input has been measured.
 **One mistake worth not repeating.** The first version collected every contact
 in one list and sorted it. On a 4,000 × 4,000 cross-hatch, where the contact
 count is itself quadratic, that sort made the broad phase *slower* than the pair
-loop it replaced (ad hoc: 1,148 ms against 690 ms). A bucket per segment
+loop it replaced (ad hoc, windows-amd64: 1,148 ms against 690 ms). A bucket per segment
 brought it back to parity, which is the most any method can do when the output
 is O(n²). Uniform scatter cannot reveal this, and the committed group still has
 no such case.
@@ -494,8 +494,12 @@ itself does that, and only if it is committed alongside the results.
 The install target is two files in `Grasshopper/Libraries`, with no Python
 environment to set up. The Python layer (`native_bridge.py`, `misc.py`,
 `geometry_utils.py`) stays anyway: it is what `pytest` runs, and pytest is the
-only verification that exists outside Rhino. Only `src/gh/*_component.py` is
-retired, once each C# component has been checked in Rhino.
+only verification that exists outside Rhino. The GHPython shells in
+`src/gh/*_component.py` stay too, beside their C# twins: they hot-reload on
+edit, so a structural change can be tried in Rhino without rebuilding the
+plug-in, which is how the coverage path's stages were worked out. They may
+move to a branch of their own later; they are not deleted when the C#
+component is checked.
 
 ### Why the library is loaded through a resolver
 
@@ -530,19 +534,22 @@ fails if the three disagree. What it cannot catch is a signature changed
 
 ### Why some component behaviour is not obvious
 
-- **`D` is summed in C#.** The native side returns the travel segments, not
-  their total, and the C++ is frozen for this work.
+- **`D` is measured in C#.** The component takes the length of the sorted
+  path itself (`PicaCore.PathLength`), from the previous branch's last point
+  when `Continuous` is on.
 - **Points are read as `GH_Point`, not `Point3d`.** A null item in a `Point3d`
   list arrives as the origin, so a skipped point would silently become a real one.
 - **The list inputs are `Optional`.** Otherwise Grasshopper emits its own
   missing-input warning and never calls `SolveInstance`, so the empty-input Remark
   could not happen.
-- **The "tested limit" warnings are now measured.** Both components warn above
-  16,000, which is the largest n in `baseline-windows-amd64-20260914-heavy` and
-  roughly where 2-opt stops feeling instant (~12 s). They started as
-  placeholders — 50,000 from an ad-hoc run, 10,000 borrowed from a threshold
-  that measured something else entirely — which is worth remembering before
-  quoting any other number that has not been re-checked against a committed run.
+- **The "tested limit" notices are measured.** Each is a Remark, raised per
+  branch, above the largest n in a committed run: 64,000 points
+  (`baseline-windows-amd64-20260915-heavy`) and 50,000 curves
+  (`baseline-windows-amd64-20260914-sort_curves_prune_check-pruned-heavy`).
+  They started as placeholders — 50,000 from an ad-hoc run, 10,000 borrowed
+  from a threshold that measured something else entirely — then sat at 16,000
+  until pruning made the larger runs affordable. Worth remembering before
+  quoting any number that has not been re-checked against a committed run.
 
 ### Contracts
 
@@ -603,20 +610,16 @@ exactly, and keeps step sizes within `[low, high]` — except the final step ont
 `total_length` and steps rescaled to land on a corner, which the native side
 breaks the band for by design. The turn test asserts both ends stay pinned to
 their extend points and that no waypoint turns by more than `theta_max_deg`
-(see *Watch out for* in the README).
+(see *Watch out for* in the README). Functions added since — shatter, point in
+curve, the coverage path, resample on lattice — say what their tests check in
+their own sections above, under *Verified*.
 
 ## Future directions
-
-### Write up the sort baseline
-
-`baseline-windows-amd64-20260914-heavy` is committed and covers all four
-functions, but `docs/benchmarks.md` still has no write-up of the two sort
-groups. The numbers exist; the reading of them does not.
 
 ### What the first full baseline settled
 
 - **The `sort_curves` greedy jump between n=8,000 and 12,000 did not
-  reproduce.** The ad-hoc run that showed ~3.7× the time for 1.5× the input gave
+  reproduce.** The ad-hoc run (windows-amd64) that showed ~3.7× the time for 1.5× the input gave
   1.9×, then 1.18× on to 16,000. Treat the original as an artifact.
 - **Direction-fixed mode is not slower.** `if_flip=False` beat the flip-enabled
   greedy path at every n measured (153.4 ms against 218.8 ms at 16,000), which
@@ -699,6 +702,114 @@ groups. The numbers exist; the reading of them does not.
   row because the bridge used to be under 0.1%; that reason expired with the
   pair loop. Add the row before optimising either side.
 
+- **Coverage path, as of 2026-11-24.**
+  - *Check in Rhino that Divide Curves takes Plan Coverage's output.* The
+    DLL was rebuilt on 2026-11-24 with the portal links, the steps of no
+    length and the sqrt lengths; the steps of no length are what made the
+    curves invalid before.
+  - *An 83-cell region takes 55.8 s natively on windows-amd64, no kicks; the aim is about
+    30 s.* Fen's own shape (528 vertices, spacing 0.6), not committed. The
+    portal links took it from over ten minutes, with no travel left on the
+    corner fallback. All of the time is the first local search: about 140k
+    route searches, nearly all costing candidate orders that are dropped
+    only after some rows are computed, since a swap or reversal changes
+    long stretches and each position has its own set of cells still to
+    come. The search itself is not the lever: A* with a straight-line
+    floor settled 16% fewer nodes, same distances (ad hoc, Python). Fewer
+    candidates needing rows is, but that can change plans, so it needs a
+    quality check against the current search first.
+  - *An entry on a hop's landing point is reached the long way.* The route
+    goes on to the line's midpoint and back, so the cost counts a detour
+    the shortcut later removes, and plans undervalue the hop. Attaching the
+    entry to the hop node directly cut travel 8.22 → 6.44 (holes2,
+    zig-zag) and 15.18 → 12.48 (holes3), ad hoc. It also left the holes2
+    one-way plan at 7.51 against the subset DP's 7.18: a true local
+    optimum two moves from the best, and with five cells the kicks have
+    only four shakes to try. Decide how the search reaches it (exact DP
+    for few cells?) before landing the fix.
+  - *One-way cell boundaries look empty.* Inside a cell, one-way rows are
+    joined by a diagonal back to the next row's far end; across a portal
+    there is none, so the band between the two rows reads as a missing row
+    in the preview. A diagonal hop to the far end alone is never chosen:
+    the plan flips the row direction instead, and the straight step is
+    shorter. Keeping the diagonal needs an option that runs every cell's
+    rows the same way (walks FORWARD and MIRRORED_REVERSE, or the other
+    two). Whether the band shows on fabric is untested; stitch a sample
+    first. Drawing rows and joins apart in the preview is the cheap half.
+  - *A live search, Kangaroo style.* Run the local search in steps across
+    Grasshopper solutions and show the best path so far, instead of a time
+    limit. The steps are deterministic, so running to convergence gives
+    plan()'s answer. Risks: a native handle held across solutions (free it
+    on reset, input change and removal), inputs changing mid-run, and an
+    unconverged path exported unnoticed (output a converged flag). First
+    step: the Python search as a stepper, tested chunked against one run.
+  - *Plan Coverage Outside: a second component, decided, not yet written.*
+    Travel runs outside the region only, for work cut out along the
+    outline afterwards (a patch, an appliqué): travel there never shows,
+    so only its length counts, and it never crosses a cell, filled or not
+    (Fen, 2026-11-24). Travel cost then no longer depends on which cells
+    are filled. It is a fixed 4n × 4n table from each walk's exit to each
+    walk's entry, and the order search becomes a generalized TSP over that
+    table, far cheaper than the inside search. `decompose`, `fill_cells`,
+    the walks and the search are shared; only the router is new (shortest
+    paths in the exterior). Its own component rather than an option on
+    Plan Coverage, named to pair with it:
+
+    | Layer | Inside (shipped) | Outside |
+    |---|---|---|
+    | Component | Plan Coverage, `Cover` | Plan Coverage Outside, `CoverOut`, new GUID, Travel tab beside it |
+    | C# | `PlanCoverageComponent.cs` | `PlanCoverageOutsideComponent.cs` |
+    | GHPython shell | `gh/plan_coverage_component.py` | `gh/plan_coverage_outside_component.py` |
+    | Python | `coverage_path.plan` | `coverage_path.plan_outside` |
+    | Wrapper | `plan_coverage_native` | `plan_coverage_outside_native` |
+    | Export | `coverage_plan` | `coverage_plan_outside` (an added export: ABI 8) |
+
+    Inputs as Plan Coverage's. Plan Coverage keeps its name; it is not
+    renamed Plan Coverage Inside. Open before writing it: whether a hole
+    counts as outside (a fill end on a hole's edge cannot reach the outer
+    exterior without crossing the region, and there are no trims, so that
+    travel needs a fallback), and whether travel keeps a clearance from
+    the outline (if so a parameter, Clearance, `Cl`, appended last).
+  - *Point placement, read off an Ink/Stitch DST.* Now `resample_on_lattice.py`,
+    its C++ port (ABI 7) and the Resample On Lattice component: fill pieces on a
+    staggered lattice (one-way joins in the columns of the row they reach),
+    travel pieces spread evenly by `free_step` (the DST's travels step about
+    2 mm), points under `min_step` (default spacing) dropped,
+    `skip_row_ends` an option whose Ink/Stitch rule below is still
+    unconfirmed. The DST itself reads as link 0 with every boundary turn
+    dropped, which a `min_step` above one turn reproduces. This is the separate
+    stitch-generation step (a point grid sharing spacing, angle and phase,
+    picked where it meets the path), not the path. The coverage path stays
+    as it is: the file is a plain zig-zag. What was measured, from 46
+    points of a fill region:
+    - *Spacing is set at 0.175, rows read as 0.1, 0.2, 0.2, 0.2.* DST
+      stores 0.1 mm integer deltas, rounded against the integer position
+      already reached (pyembroidery `DstWriter.write`), so the error never
+      exceeds 0.05 mm but a step that is not a multiple of 0.1 alternates.
+      The same holds along a row. Use the true value as `spacing`; the
+      rounding belongs only to a DST writer, if one is ever added.
+    - *Needles are staggered by a quarter stitch per row.* Stitch length
+      4 mm; the interior needles of successive rows sit at x ≡ 2, 3, 0, 1
+      (mod 4) and repeat. This is Ink/Stitch's `staggers` (default 4):
+      `phase = (row / staggers) % 1`, needles at
+      `phase · stitch_length + k · stitch_length` on a grid anchored to the
+      origin, so abutting regions line up. A grid generator needs `stagger`
+      as an input.
+    - *Rows join last needle to first needle, so the joins slant.* There is
+      no step along the boundary: a row's last stitch goes straight to the
+      next row's first, and with staggered needles that line slants and
+      turns at a different x each time.
+    - *Some rows stop short of the boundary.* A row going right ended on its
+      stagger needle at x 128.9 (129 rounded), about 0.35 short of the
+      boundary at that height (≈129.25); its end on the boundary was
+      dropped. Ink/Stitch's legacy `fill.py` drops a row's end only with
+      `skip_last` (default off) or when it lies within 0.1 mm of the last
+      needle. But rows going left in the same file keep their boundary end,
+      so the rule is not confirmed. The newer auto-fill source could not be
+      read. To settle it, export the same region from Ink/Stitch with
+      `skip_last` on and off and compare. Either way, keeping the boundary
+      end is an option of the generator, not a constant.
+
 - **`point_in_curve` is swept in y now, and the sawtooth is what is left.**
   Done the same day the baseline was taken; see *Why the point-in-curve scan is
   swept in y* and `docs/benchmarks.md`. What remains open is the shape the
@@ -722,8 +833,8 @@ groups. The numbers exist; the reading of them does not.
 
 Started 2026-11-17 on the `coverage-path` branch. The problem comes from
 tatami embroidery: fill a closed region with scan lines, and join the runs
-into one continuous stitch path where every travel move between runs is
-later covered by stitching, so it never shows. **There are no trims**
+into one continuous path where every travel move between runs is
+later covered by filling, so it never shows. **There are no trims**
 (Fen's rule): a travel that cannot be hidden is shown, as little as
 possible. The same structure is coverage path planning in robotics, and the
 "minimise the visible length, then the travel" objective is the shape of
@@ -734,9 +845,9 @@ A* on a mask). It is not carried over because its coverage test was
 wrong in a way that matters: it rasterised the stitch *polylines*, so with
 a line spacing of 2 pixels every other row counted as uncovered, and
 vertical travels were half "visible" by construction. Coverage is an
-*area* property — the union of the cells not yet stitched — and that is
+*area* property — the union of the cells not yet filled — and that is
 what makes a vector version both correct and fast: a travel only needs a
-path through the unstitched cells, found on a graph of a few hundred
+path through the unfilled cells, found on a graph of a few hundred
 cells rather than a few hundred thousand pixels.
 
 **Stage 1, landed: `coverage_path.decompose`.** Boustrophedon cut into
@@ -753,9 +864,9 @@ walked four ways: from the left or the right end of the lowest line, and
 each of those backwards. Between them the four walks enter at all four
 corners of the cell, whatever the parity of the line count; forward and
 reverse alone reach only two. The mirror costs nothing on the fabric:
-Ink/Stitch (`adjust_stagger` in `lib/stitches/fill.py`) puts every
+Ink/Stitch (`adjust_stagger` in `lib/fills/fill.py`) puts every
 penetration on a lattice fixed to the canvas, so a row's direction moves
-only its two end stitches, and its legacy fill exposes the same choice as
+only its two end fills, and its legacy fill exposes the same choice as
 `flip` and `reverse`. Two further decisions worth keeping. The lines sit on one
 global grid (`phase + k * spacing` in the sweep frame) for every cell,
 not on a grid started at each cell's bottom, so lines of neighbouring
@@ -768,7 +879,7 @@ the chord would leave it.
 *Two ways to link the lines.* `link=ZIGZAG` is the above. `link=ONE_WAY`
 runs every line the same direction and joins the end of one to the start
 of the next straight across the cell, as a production embroidery file Fen
-read does (rows one way, a stitched diagonal back). Linking lines is a
+read does (rows one way, a filled diagonal back). Linking lines is a
 general step, the zig-zag/one-way choice CNC pocketing and print infill
 also offer, so it is an option on the fill, not a second component.
 The lines are identical either way. A diagonal that a side bends into
@@ -785,17 +896,17 @@ linked paths.
 **Stage 3, landed: `coverage_path.travel`.** The travel always exists on a
 connected region. Hiding it is the first priority, not a constraint: a
 link's cost is `(visible length, length)`, compared in that order, where
-visible is the part outside the unstitched cells. So the path keeps to
-unstitched cells whenever they join the two ends, and otherwise crosses
-stitched ones by the least visible length the graph allows;
+visible is the part outside the unfilled cells. So the path keeps to
+unfilled cells whenever they join the two ends, and otherwise crosses
+filled ones by the least visible length the graph allows;
 `visible_length` reports it. The first version made hiding a hard
 constraint and returned `None` (a trim) when it failed; Fen ruled trims
-out, and the Ink/Stitch tatami fill (`lib/stitches/tatami_fill.py`) works
+out, and the Ink/Stitch tatami fill (`lib/fills/tatami_fill.py`) works
 the same way: its underpath travel is preferred, never required, with a
 visible path as the fallback.
 
 *Where in the cell it runs* was the question. The first version was the
-exact shortest path in the unstitched union (visibility graph over the cell
+exact shortest path in the unfilled union (visibility graph over the cell
 vertices, Dijkstra), and it was wrong for the fabric: a shortest path hugs
 the corners, and on a donut it ran straight over the hole's corner. A
 thread along the edge of a hole shows; the pixel version's `center_bias`
@@ -811,7 +922,7 @@ and from a cell's last line through the midpoint of a portal into the
 neighbour's first, then Dijkstra over that graph. The fill lines are the
 data that already say where the middle of each cell is, so the travel is
 central by construction, needs no clearance parameter, and cannot touch a
-boundary corner. Every link is still checked to lie inside the unstitched
+boundary corner. Every link is still checked to lie inside the unfilled
 union, so a cell that bends sharply between two lines drops the link
 rather than letting the path out. The two ends attach to the midpoint of
 the line they lie on (a fill's entry and exit do), else to the nearest
@@ -840,14 +951,15 @@ hugs the boundary, which is why it is the fallback and not the rule. Only
 start and goal in separate pieces of the region raise.
 
 The travel also has to cross the cell it leaves: the last fill line stops
-inside it, below its top row. The component counts `from_cell` as
-unstitched, so that stretch, which rides along fresh rows, is not charged
-as visible. Whether it should be is a question for the ordering stage.
+inside it, below its top row. `travel` takes the unfilled set from its
+caller; whether the cell just left belongs in it was settled by the
+ordering stage below: it does not, so that stretch counts as visible.
 
 **Stage 4, landed: `coverage_path.plan`.** Returns a `Plan`: the order
 as `(cell, walk)` pairs, and the path as pieces, fills and travels
 alternating, each starting where the last ended; `path` joins them. The
-Grasshopper side is `gh/plan_coverage_component.py`.
+Grasshopper side is the Plan Coverage component, with
+`gh/plan_coverage_component.py` beside it.
 
 *What counts as visible.* Everything outside the cells still to come,
 the cell just finished included. The first version let a travel ride
@@ -859,7 +971,7 @@ line across a portal to the neighbour's nearest line is the fill's own
 step between rows, so it is hidden while either cell is still to come.
 Without it, every move between cells showed a stub up to one spacing
 long, and three harmless stubs outranked one real travel across fresh
-stitching. The step is straight across, or slanted 45 degrees inward
+filling. The step is straight across, or slanted 45 degrees inward
 when straight would pass through a corner of the outline, and only from
 an end that lies over the other line. `visible_length` applies the same
 rule, which is why it takes the fills.
@@ -891,9 +1003,9 @@ spacings, every plan shows nothing, and on the three small enough to
 enumerate, the plan's cost equals the best over every order and walk.
 
 *How far from the best it was, and what closed it.* Enumeration stops at
-about six cells. A subset DP over `(stitched set, last cell, walk)` is
+about six cells. A subset DP over `(filled set, last cell, walk)` is
 exact further, because a travel's cost depends only on where it leaves,
-where it enters and the cells not stitched yet, the complement of the
+where it enters and the cells not filled yet, the complement of the
 set; it agrees with enumeration and reaches about eleven cells in ten
 seconds (`_subset_dp` in the tests). Against it, on combs, rows of holes
 and a band toothed on both sides, 5 to 11 cells, two angles, both links
@@ -931,22 +1043,24 @@ step by step, on the flower) won most of it back:
 - Dijkstra's per-link visible sum is inlined.
 
 The 30-cell flower without kicks: 17.8 s with the larger moves before
-these, 9.8 s after; 4.1 s with only single moves and swaps (ad hoc, one
-run each, timings varying by a third between runs). Dropping runs of
+these, 9.8 s after; 4.1 s with only single moves and swaps (ad hoc,
+windows-amd64, one run each, timings varying by a third between runs). Dropping runs of
 three or reversals saves under a quarter of that and costs a little
-travel on the small shapes, so all moves stay. `kicks` defaults to 0 to keep a region of that size near half
-a minute in Python; the C++ port is what would make 20 affordable.
+travel on the small shapes, so all moves stay. `kicks` defaults to 0, in
+Python and in the component. The C++ port runs the flower with 20 in 9.6 s
+(below), but an 83-cell region takes 55.8 s natively with none (ad hoc,
+windows-amd64, 2026-11-24), so 0 stays the default.
 
 *What made it fast enough.* The travel graph is built once per plan, and
 each link is stored as its pieces, cut at cell edges and tagged with the
-cells each piece lies in: the visible length for any stitched set is a
+cells each piece lies in: the visible length for any filled set is a
 sum over pieces. Caching every segment's pieces, every route's costs,
 and stopping Dijkstra once all its goals are settled brought a 13-cell
-comb with 250 fill lines to 2.2 s (ad hoc).
+comb with 250 fill lines to 2.2 s (ad hoc, windows-amd64).
 
 A flower-like region (30 cells, 7 holes, about 1400 outline vertices)
 then took an estimated 20+ minutes. Four changes brought it to about
-10 s at 212 fill lines and 27 s at 423 (ad hoc), every plan still
+10 s at 212 fill lines and 27 s at 423 (ad hoc, windows-amd64), every plan still
 showing nothing:
 
 - Geometry queries (does a segment leave the region, touch a corner,
@@ -965,7 +1079,7 @@ once. It cannot stop early at its goals and was two to three times
 slower.
 
 One fill bug surfaced here: a grid line exactly on a portal was laid in
-both cells, so the row would be stitched twice. The cell below now stops
+both cells, so the row would be filled twice. The cell below now stops
 short of it.
 
 A travel bug followed from it. Where a cell rests on two portals and a
@@ -982,10 +1096,22 @@ flattened curve. Both are now dropped or merged within `tol`.
 
 *Which stages are components.* Each stage had its own GHPython component
 while it was being built, so it could be checked in Grasshopper on its
-own. Only two answer a general question and ship: Hatch Region (cells,
-their lines, linked paths) and Plan Coverage (the whole path). The
-Decompose Region, Fill Cells and Travel Cells components were removed;
-their functions stay in the module, covered by the tests.
+own. Three answer a general question and ship, each in the tab of what it
+produces:
+
+| Component | Tab | Row | What it does |
+|---|---|---|---|
+| Plan Coverage | Travel | secondary | region to one continuous path; beside the waypoint builders, which join separate curves |
+| Resample On Lattice | Division | secondary | lines to points, beside Divide Curves and Sample Curve Points |
+| Hatch Region | Division | tertiary | region to lines; the first region-level component, its own row |
+
+The Decompose Region, Fill Cells and Travel Cells components were removed;
+their functions stay in the module, covered by the tests. Resample On
+Lattice was first called Stitch Points: the library keeps to geometric
+terms, so its parameters are `step`, `free_step` and `min_step`, and the
+coverage module says fill and filled rather than stitch. Its C++ port,
+`native/resample_on_lattice.cpp` (ABI 7), matches the Python point for
+point, tested on plans and on 200 random paths.
 
 **The C++ port.** `native/coverage_path.cpp` mirrors the module function
 for function and is what the Plan Coverage and Hatch Region components
@@ -1003,22 +1129,19 @@ Python rounds twice. `tests/test_coverage_native.py`
 checks the same cells, lines and walks on ten shapes at four angles, and
 the same order, pieces and visible lengths for every plan on eight. On
 the 30-cell flower without kicks it runs 0.77 s against 8.0 s; with 20
-kicks, 9.6 s (ad hoc). A result comes back as a handle with numbered
+kicks, 9.6 s (ad hoc, windows-amd64). A result comes back as a handle with numbered
 fields, since its size is not known before the run.
 
 One thing the port made visible: with 20 kicks the flower's search cost
 fell (1206 to 1149) but its travel after `shortcut` rose (1082 to 1121).
 The search costs travels before the shortcut is applied, so it optimises
-a slightly different length from the one stitched. Open.
+a slightly different length from the one filled. Open.
 
 **Still to do.** The gap beyond eleven cells is unknown: the flower's
 4.7% from kicks says the search without them was not at the optimum
 there, not how far the search with them is. Whether learning has a role
 is decided by that gap, on regions the DP cannot reach, not before.
-C# components for Plan Coverage and Hatch Region, calling the two
-exports. Stitch placement on a lattice fixed to the plane is a separate
-topic (points on a grid, then the points on a curve), not a stage of
-this one.
+The rest of what is open is under *Still open → Coverage path*.
 
 ### Clustered sequencing for layered and zoned fabrication
 
@@ -1148,16 +1271,14 @@ scale, square extent, evenly spaced arc lengths.
 1. **Clustered real toolpath** (`points_*`, `curves_*`) — the headline gap.
    `make_points` scatters uniformly over a square, the friendliest possible case
    for a kd-tree; real stitch and cut data is locally dense and globally sparse.
-   Directly probes the degradation the repo README flags as unaddressed.
 2. **Non-uniform density** (`points_*`) — a dense region and a sparse one in the
    same file (fill plus outline). Stresses the kd-tree differently from uniform
-   clustering, and is what makes window expansion pathological rather than
-   merely slower.
+   clustering.
 3. **Grid / hatch structured** (`points_*`) — infill produces collinear,
    equidistant points and exact ties in nearest-neighbour distance.
    Tie-breaking is untested at scale and does not occur in float-random data.
 4. **Mixed curve lengths** (`curves_*`) — `make_segments` draws lengths from
-   5–20. Real toolpaths mix long travel strokes with very short stitches, often
+   5–20. Real toolpaths mix long travel strokes with very short fills, often
    an order of magnitude apart, which changes how much 2-opt has to gain.
 5. **Long thin extent** (`points_*` or `curves_*`) — a border or a single row of
    lettering, far wider than tall. The generator always produces a square, and a

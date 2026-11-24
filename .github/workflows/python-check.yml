@@ -35,7 +35,7 @@ jobs:
       # <pica_core>/native/pica_core.{so,dll,dylib} by platform, and
       # expects exactly those names (not libpica_core.so).
       #
-      # *.cpp is the seven official sources; archive/ holds superseded versions
+      # *.cpp is the eight official sources; archive/ holds superseded versions
       # and is a subdirectory, so these non-recursive globs skip it. The Windows
       # list below is the one that has to be edited by hand when a source is
       # added -- a glob picks a new file up on two platforms and silently not on
@@ -65,7 +65,7 @@ jobs:
         if: runner.os == 'Windows'
         working-directory: src/pica_core/native
         shell: cmd
-        run: cl /std:c++17 /O2 /LD /EHsc /MT sort_curves.cpp sort_points.cpp redistribute_arc_lengths.cpp build_turn_waypoints.cpp shatter_at_crossings.cpp point_in_curve.cpp coverage_path.cpp abi_version.cpp /Fe:pica_core.dll
+        run: cl /std:c++17 /O2 /LD /EHsc /MT sort_curves.cpp sort_points.cpp redistribute_arc_lengths.cpp build_turn_waypoints.cpp shatter_at_crossings.cpp point_in_curve.cpp coverage_path.cpp resample_on_lattice.cpp abi_version.cpp /Fe:pica_core.dll
 
       # `python` (not python3) on every platform -- setup-python puts it on PATH.
       # Tests are now pytest-parametrized (no __main__ block), so they must be
