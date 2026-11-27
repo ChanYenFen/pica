@@ -26,7 +26,7 @@ public sealed class BuildTurnWaypointsComponent : GH_Component
         : base("Build Turn Waypoints", "Turn",
                "Smooth travel between the end of one stroke and the start of the next, one branch per turn. " +
                "The turn is built in a plane -- world XY unless another is given.",
-               "Pica", "Travel")
+               "Pica", "Path")
     {
     }
 

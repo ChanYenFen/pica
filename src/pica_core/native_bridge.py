@@ -12,7 +12,7 @@ _LIB_NAMES = {
 
 
 # Must equal pica_abi_version() in native/abi_version.cpp, which says when to bump it.
-ABI_VERSION = 7
+ABI_VERSION = 9
 
 
 def _check_abi_version(lib, dll_path):
@@ -182,6 +182,24 @@ def load_dll():
         ctypes.POINTER(ctypes.c_void_p),  # out_handle
     ]
     lib.coverage_plan.restype = ctypes.c_int
+    # int coverage_plan_outside(<as coverage_plan, start not nullable, with
+    #                           clearance and extend_angle before it>)
+    lib.coverage_plan_outside.argtypes = [
+        ctypes.POINTER(ctypes.c_double),  # ring_xy
+        ctypes.POINTER(ctypes.c_int),     # ring_counts
+        ctypes.c_int,                     # num_rings
+        ctypes.c_double,                  # spacing
+        ctypes.c_double,                  # angle, radians
+        ctypes.c_double,                  # phase
+        ctypes.c_int,                     # link, 0 or 1
+        ctypes.c_double,                  # clearance
+        ctypes.c_double,                  # extend_angle, radians
+        ctypes.POINTER(ctypes.c_double),  # start (2)
+        ctypes.c_int,                     # kicks
+        ctypes.c_double,                  # tol
+        ctypes.POINTER(ctypes.c_void_p),  # out_handle
+    ]
+    lib.coverage_plan_outside.restype = ctypes.c_int
     lib.coverage_result_size.argtypes = [ctypes.c_void_p, ctypes.c_int]
     lib.coverage_result_size.restype = ctypes.c_int
     lib.coverage_result_ints.argtypes = [

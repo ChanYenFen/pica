@@ -55,18 +55,4 @@ internal sealed class OptionalInputs
             Access = GH_ParamAccess.item,
             Optional = true,
         };
-
-    /// <summary>
-    /// The plane whose x axis runs along the lines and whose origin sits on the line grid:
-    /// <paramref name="plane"/> turned by <paramref name="angle"/> radians about its normal,
-    /// then moved <paramref name="phase"/> along its new y axis. In it, line k lies at
-    /// y = k * spacing -- what <see cref="ResampleOnLatticeComponent"/> takes as its frame.
-    /// </summary>
-    public static Rhino.Geometry.Plane Frame(Rhino.Geometry.Plane plane, double angle, double phase)
-    {
-        Rhino.Geometry.Plane frame = plane;
-        frame.Rotate(angle, plane.ZAxis);
-        frame.Origin = frame.Origin + frame.YAxis * phase;
-        return frame;
-    }
 }

@@ -25,7 +25,7 @@ _reload.unload_modules("pica_core.misc")
 _reload.unload_modules("pica_core.geometry_utils")
 _reload.unload_modules("rhino_utils.plane_rings")
 
-from pica_core.coverage_path import KICKS, ZIGZAG
+from pica_core.coverage_path import FILL, KICKS, ZIGZAG, Coverage
 from pica_core.geometry_utils import plan_coverage_native
 from rhino_utils.plane_rings import resolve_chord_tolerance, to_rings
 
@@ -53,8 +53,9 @@ if __name__ == "__main__":
     raw = list(curves) if curves else []  # type: ignore
     rings, rejected = to_rings(raw, src_plane, chord_tol)
 
-    path, pieces, kinds, order, directions = None, [], [], [], []
-    visible, travel_length = 0.0, 0.0
+    # Outputs: path, fills, travels (one per fill, None where none leads in),
+    # visible (the travel's uncovered stretches), coverage (for Resample On Lattice).
+    path, fills, travels, visible, coverage = None, [], [], [], None
 
     if not raw:
         print("[pica_core] no curves reached the curves input -- nothing was computed.")
@@ -78,15 +79,19 @@ if __name__ == "__main__":
 
         if result is not None:
             path = _polyline(result.path, src_plane)
+            into = None
             for piece in result.pieces:
-                pieces.append(_polyline(piece.points, src_plane))
-                kinds.append(piece.kind)
-            order = [c for c, _ in result.order]
-            directions = [d for _, d in result.order]
-            visible = result.visible_length
-            travel_length = result.travel_length
+                if piece.kind == FILL:
+                    fills.append(_polyline(piece.points, src_plane))
+                    travels.append(into)
+                    into = None
+                else:
+                    into = _polyline(piece.points, src_plane)
+            visible = [_polyline(part, src_plane) for part in result.visible_parts]
+            coverage = Coverage(result, float(spacing), sweep, grid_phase, src_plane)  # type: ignore
             print("[pica_core] %d cells in order, %d pieces, travel %.4g, visible %.4g, "
-                  "%.2f s" % (len(order), len(result.pieces), travel_length, visible,
-                              time.perf_counter() - t0))
-            if visible > 0.0:
-                print("[pica_core] %.4g of the travel lies over filled cells" % visible)
+                  "%.2f s" % (len(result.order), len(result.pieces), result.travel_length,
+                              result.visible_length, time.perf_counter() - t0))
+            if result.visible_length > 0.0:
+                print("[pica_core] %.4g of the travel lies over filled cells: see visible"
+                      % result.visible_length)

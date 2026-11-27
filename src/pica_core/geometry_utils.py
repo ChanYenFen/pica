@@ -439,11 +439,18 @@ _COVERAGE_ERRORS = {
     -7: "link must be ZIGZAG (0), ONE_WAY (1) or ONE_WAY_SEAMS (2)",
     -8: "kicks cannot be negative",
     -9: "the cells left lie in another piece of the region",
+    -10: "ONE_WAY_SEAMS lays its seams off the grid, which grid_only refuses",
+    -11: "clearance must be greater than 0",
+    -12: "extend_angle must lie strictly between -pi/2 and pi/2",
+    -13: "start must lie outside the region, not in a hole, and at least the clearance from it",
+    -14: "no order found keeps every travel outside the region",
+    -15: "no order found keeps every travel outside the region",
 }
 
 (_F_CELL_COUNTS, _F_CELL_POINTS, _F_LINE_COUNTS, _F_LINE_POINTS,
  _F_WALK_COUNTS, _F_WALK_POINTS, _F_ORDER, _F_PIECE_KINDS, _F_PIECE_COUNTS,
- _F_PIECE_POINTS, _F_PIECE_VISIBLE) = range(11)
+ _F_PIECE_POINTS, _F_PIECE_VISIBLE, _F_PIECE_PARTS, _F_PART_COUNTS, _F_PART_POINTS,
+ _F_SPLITS, _F_STUCK) = range(16)
 
 
 def _coverage_check(status):
@@ -458,11 +465,16 @@ def _result_ints(lib, handle, field):
     return list(buf[:n])
 
 
-def _result_points(lib, handle, field):
+def _result_doubles(lib, handle, field):
     n = lib.coverage_result_size(handle, field)
     buf = (ctypes.c_double * max(n, 1))()
     lib.coverage_result_doubles(handle, field, buf, n)
-    return [(buf[i], buf[i + 1]) for i in range(0, n, 2)]
+    return list(buf[:n])
+
+
+def _result_points(lib, handle, field):
+    v = _result_doubles(lib, handle, field)
+    return [(v[i], v[i + 1]) for i in range(0, len(v), 2)]
 
 
 def _split(items, counts):
@@ -506,8 +518,47 @@ def plan_coverage_native(rings, spacing, angle=0.0, phase=0.0, link=0, start=Non
     handle = ctypes.c_void_p()
     _coverage_check(lib.coverage_plan(xy, ring_counts, len(rings), spacing, angle, phase, link,
                                       start_buf, kicks, tol, ctypes.byref(handle)))
+    return _plan_from(lib, handle, FILL, Fill, Piece, Plan)
+
+
+def plan_coverage_outside_native(rings, spacing, clearance, angle=0.0, phase=0.0, link=0,
+                                 extend_angle=0.0, start=(0.0, 0.0), kicks=0, tol=1e-9):
+    """decompose, fill_cells with grid_only, and coverage_path.plan_outside,
+    in C++. Returns (outlines, fills, plan) as plan_coverage_native does;
+    fills are the hatch's, before any cell is split, and plan.parts names
+    the parts of the cells that were."""
+    try:
+        from .coverage_path import (FILL, Fill, Piece, Plan, _blocked_message,
+                                    _unreachable_message)
+    except ImportError:
+        from coverage_path import FILL, Fill, Piece, Plan, _blocked_message, _unreachable_message
+    if start is None:
+        raise ValueError("start must be a point outside the region")
+    lib = native_bridge.load_dll()
+    xy, ring_counts = _ring_buffers(rings)
+    start_buf = (ctypes.c_double * 2)(float(start[0]), float(start[1]))
+    handle = ctypes.c_void_p()
+    status = lib.coverage_plan_outside(xy, ring_counts, len(rings), spacing, angle, phase, link,
+                                       clearance, extend_angle, start_buf, kicks, tol,
+                                       ctypes.byref(handle))
+    if status in (-14, -15) and handle.value:
+        # Where it is stuck comes back in a result of its own.
+        try:
+            v = _result_doubles(lib, handle, _F_STUCK)
+        finally:
+            lib.coverage_result_free(handle)
+        if status == -15:
+            raise ValueError(_unreachable_message((v[0], v[1]), v[2]))
+        raise ValueError(_blocked_message((v[0], v[1]), (v[2], v[3]), v[4]))
+    _coverage_check(status)
+    return _plan_from(lib, handle, FILL, Fill, Piece, Plan)
+
+
+def _plan_from(lib, handle, FILL, Fill, Piece, Plan):
+    """(outlines, fills, plan) read from a plan result, which is freed."""
     try:
         outlines, fills = _hatch_from(lib, handle, Fill)
+        splits = _result_ints(lib, handle, _F_SPLITS)
         flat_order = _result_ints(lib, handle, _F_ORDER)
         kinds = _result_ints(lib, handle, _F_PIECE_KINDS)
         points = _split(_result_points(lib, handle, _F_PIECE_POINTS),
@@ -516,18 +567,23 @@ def plan_coverage_native(rings, spacing, angle=0.0, phase=0.0, link=0, start=Non
         buf = (ctypes.c_double * max(n, 1))()
         lib.coverage_result_doubles(handle, _F_PIECE_VISIBLE, buf, n)
         visible = list(buf[:n])
+        part_counts = _result_ints(lib, handle, _F_PIECE_PARTS)
+        parts = _split(_result_points(lib, handle, _F_PART_POINTS),
+                       _result_ints(lib, handle, _F_PART_COUNTS))
     finally:
         lib.coverage_result_free(handle)
     order = [(flat_order[i], flat_order[i + 1]) for i in range(0, len(flat_order), 2)]
-    pieces, k = [], 0
-    for kind, pts, vis in zip(kinds, points, visible):
+    pieces, k, at = [], 0, 0
+    for kind, pts, vis, m in zip(kinds, points, visible, part_counts):
+        mine, at = parts[at:at + m], at + m
         if kind == FILL:
             c, d = order[k]
             k += 1
             pieces.append(Piece(kind, pts, cell=c, direction=d))
         else:
-            pieces.append(Piece(kind, pts, visible=vis))
-    return outlines, fills, Plan(order, pieces)
+            pieces.append(Piece(kind, pts, visible=vis, visible_parts=mine))
+    parts = dict((splits[i], tuple(splits[i + 1:i + 4])) for i in range(0, len(splits), 4))
+    return outlines, fills, Plan(order, pieces, parts)
 
 
 def hatch_region_native(rings, spacing, angle=0.0, phase=0.0, link=0, tol=1e-9):

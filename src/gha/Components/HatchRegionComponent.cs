@@ -70,9 +70,6 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
             GH_ParamAccess.tree);
         p.AddCurveParameter("Paths", "P", "One polyline per cell: its lines joined per L, walked per D.",
             GH_ParamAccess.list);
-        p.AddPlaneParameter("Frame", "Fr",
-            "The plane turned to the lines, its origin on the line grid: feed it to Resample On Lattice.",
-            GH_ParamAccess.item);
     }
 
     bool IGH_VariableParameterComponent.CanInsertParameter(GH_ParameterSide side, int index) => Extra.CanInsert(this, side, index);
@@ -169,6 +166,5 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
         da.SetDataList(0, cells);
         da.SetDataTree(1, lines);
         da.SetDataList(2, paths);
-        da.SetData(3, OptionalInputs.Frame(plane, RhinoMath.ToRadians(angle), phase));
     }
 }

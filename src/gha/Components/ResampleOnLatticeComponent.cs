@@ -4,24 +4,24 @@ using System.Drawing;
 using System.Linq;
 using Pica.Native;
 using Grasshopper.Kernel;
+using Grasshopper.Kernel.Types;
 using Rhino.Geometry;
 
 namespace Pica.Components;
 
 /// <summary>
-/// Resamples a path, given as Plan Coverage's pieces and kinds, onto a staggered lattice.
-/// Fill pieces follow the lattice; travel pieces are split evenly by length.
+/// Resamples Plan Coverage's path onto a staggered lattice, on the line grid it was planned
+/// on. Fill pieces follow the lattice; travel pieces are split evenly by length.
 /// </summary>
 public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParameterComponent
 {
     // Contract: never change. Saved .gh files find this component by it.
     private static readonly Guid Id = new("c30bf690-7bcf-4ae3-8d9f-e65071bef49b");
 
-    private const int Travel = 1;
     private const string StaggerName = "Stagger";
 
-    // Hidden until added with ⊕, after the seven always shown.
-    private static readonly OptionalInputs Extra = new(7,
+    // Hidden until added with ⊕, after the four always shown.
+    private static readonly OptionalInputs Extra = new(4,
         () => OptionalInputs.Optional<Grasshopper.Kernel.Parameters.Param_Number>(StaggerName, "Sg",
             "Rows before the lattice repeats; each row shifts by Step / Stagger. 4 when absent."));
 
@@ -40,21 +40,18 @@ public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParam
     // Contract: Grasshopper saves wires by port index. New ports go at the end, never in between.
     protected override void RegisterInputParams(GH_InputParamManager p)
     {
-        p.AddCurveParameter("Pieces", "Pc", "Plan Coverage's pieces, in order.", GH_ParamAccess.list);
-        p.AddIntegerParameter("Kinds", "K", "Plan Coverage's kinds, one per piece: 0 fill (lattice), 1 travel (even).",
-            GH_ParamAccess.list);
-        p.AddPlaneParameter("Frame", "Fr",
-            "Plan Coverage's frame: x along the lines, origin on the line grid.", GH_ParamAccess.item, Plane.WorldXY);
-        p.AddNumberParameter("Spacing", "S", "Line spacing, as Plan Coverage's. Greater than 0.", GH_ParamAccess.item);
+        p.AddGenericParameter("Coverage", "Cv",
+            "Plan Coverage's coverage: its path, and the spacing, angle and plane it was laid with.",
+            GH_ParamAccess.item);
         p.AddNumberParameter("Step", "St", "Point distance along a row. Greater than 0.", GH_ParamAccess.item);
         p.AddNumberParameter("Free Step", "F", "Longest step along a travel. 0 takes Step.", GH_ParamAccess.item, 0.0);
         p.AddNumberParameter("Min Step", "M",
-            "Shortest step kept; a closer point is dropped. 0 takes Spacing (drops a half-spacing climb, " +
-            "keeps a zig-zag turn); negative keeps every point.", GH_ParamAccess.item, 0.0);
+            "Shortest step kept; a closer point is dropped, except that a row's point closer than this to " +
+            "the row's end moves back to this distance from it. 0 takes Spacing (drops a half-spacing " +
+            "climb, keeps a zig-zag turn); negative keeps every point.", GH_ParamAccess.item, 0.0);
         // Stagger follows, hidden until added: see Extra.
 
         p[0].Optional = true;
-        p[1].Optional = true;
     }
 
     protected override void RegisterOutputParams(GH_OutputParamManager p)
@@ -77,62 +74,34 @@ public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParam
             return;
         }
 
-        var curves = new List<Curve?>();
-        var kinds = new List<int>();
-        if (!da.GetDataList(0, curves) || curves.Count == 0)
+        IGH_Goo? goo = null;
+        if (!da.GetData(0, ref goo) || goo == null)
         {
-            AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "No pieces to resample.");
+            AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "No coverage to resample.");
             return;
         }
-        da.GetDataList(1, kinds);
-        if (kinds.Count != curves.Count)
+        if (goo is not CoverageGoo { Value: Coverage cov })
         {
             AddRuntimeMessage(GH_RuntimeMessageLevel.Error,
-                $"{curves.Count} pieces but {kinds.Count} kinds: connect Plan Coverage's Pieces and Kinds together.");
+                $"Coverage takes Plan Coverage's Cv output, not {goo.TypeName}.");
             return;
         }
 
-        // The lattice is measured in the frame: lines along its x axis, line k at y = k * spacing.
-        Plane plane = Plane.WorldXY;
-        double spacing = 0.0, step = 0.0, freeStep = 0.0, minStep = 0.0;
-        da.GetData(2, ref plane);
-        if (!da.GetData(3, ref spacing) || !da.GetData(4, ref step))
+        double step = 0.0, freeStep = 0.0, minStep = 0.0;
+        if (!da.GetData(1, ref step))
             return;
-        da.GetData(5, ref freeStep);
-        da.GetData(6, ref minStep);
+        da.GetData(2, ref freeStep);
+        da.GetData(3, ref minStep);
         double stagger = OptionalInputs.Read(this, da, StaggerName, 4.0);
 
-        var runs = new List<(Point2d[] points, bool free)>(curves.Count);
-        var bad = new List<int>();
-        for (int i = 0; i < curves.Count; i++)
-        {
-            Curve? c = curves[i];
-            if (c == null || !c.TryGetPolyline(out Polyline pl))
-            {
-                bad.Add(i);
-                continue;
-            }
-            var pts = new Point2d[pl.Count];
-            for (int k = 0; k < pl.Count; k++)
-            {
-                Point3d q = plane.RemapToPlaneSpace(pl[k], out Point3d local) ? local : pl[k];
-                pts[k] = new Point2d(q.X, q.Y);
-            }
-            runs.Add((pts, kinds[i] == Travel));
-        }
-        if (bad.Count > 0)
-        {
-            AddRuntimeMessage(GH_RuntimeMessageLevel.Error,
-                $"Piece(s) at input index {string.Join(", ", bad.Take(20))} are missing or not polylines; " +
-                "nothing was resampled.");
-            return;
-        }
-
+        // The runs are in the coverage's plane, on its line grid: line k at
+        // phase + k * spacing across the angle, as the plan laid them.
+        double spacing = cov.Spacing;
         Point2d[] resampled;
         try
         {
             resampled = CoverageCore.ResampleOnLattice(
-                runs, spacing, step, 0.0, 0.0, stagger,
+                cov.Runs, spacing, step, cov.Angle, cov.Phase, stagger,
                 freeStep == 0.0 ? step : freeStep, false, minStep == 0.0 ? spacing : Math.Max(minStep, 0.0));
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
@@ -146,7 +115,7 @@ public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParam
             return;
         }
 
-        var points = resampled.Select(q => plane.PointAt(q.X, q.Y)).ToList();
+        var points = resampled.Select(q => cov.Plane.PointAt(q.X, q.Y)).ToList();
         da.SetDataList(0, points);
         da.SetData(1, points.Count > 1 ? new PolylineCurve(points) : null);
     }

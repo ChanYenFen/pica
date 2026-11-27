@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Rhino.Geometry;
 
 namespace Pica.Native;
@@ -7,7 +8,8 @@ namespace Pica.Native;
 /// <summary>
 /// The coverage path and lattice resampling around <see cref="NativeMethods"/>: Rhino
 /// curves into plane coordinates and back. The C# counterpart of hatch_region_native,
-/// plan_coverage_native and resample_on_lattice_native in geometry_utils.py.
+/// plan_coverage_native, plan_coverage_outside_native and resample_on_lattice_native in
+/// geometry_utils.py.
 /// </summary>
 /// <remarks>
 /// Everything native is 2D: rings and paths are remapped into the working plane here, and
@@ -21,7 +23,8 @@ internal static class CoverageCore
     // Field numbers of a coverage result, as coverage_path.cpp defines them.
     private const int FCellCounts = 0, FCellPoints = 1, FLineCounts = 2, FLinePoints = 3,
                       FWalkCounts = 4, FWalkPoints = 5, FOrder = 6, FPieceKinds = 7,
-                      FPieceCounts = 8, FPiecePoints = 9, FPieceVisible = 10;
+                      FPieceCounts = 8, FPiecePoints = 9, FPieceVisible = 10,
+                      FPieceParts = 11, FPartCounts = 12, FPartPoints = 13, FSplits = 14, FStuck = 15;
 
     internal sealed class Hatch
     {
@@ -40,6 +43,9 @@ internal static class CoverageCore
         public int Kind { get; init; }            // 0 fill, 1 travel
         public Point2d[] Points { get; init; } = Array.Empty<Point2d>();
         public double Visible { get; init; }      // travel no later fill covers; 0 for a fill
+
+        /// <summary>The stretches Visible measures, in path order; empty for a fill.</summary>
+        public List<Point2d[]> VisibleParts { get; init; } = new();
     }
 
     internal sealed class Plan
@@ -47,6 +53,12 @@ internal static class CoverageCore
         public Hatch Hatch { get; } = new();
         public List<(int cell, int walk)> Order { get; } = new();
         public List<Piece> Pieces { get; } = new();
+
+        /// <summary>
+        /// Plan Coverage Outside only: each part of a cell filled in two, by the index it has
+        /// in <see cref="Order"/> in place of the cell's own.
+        /// </summary>
+        public List<(int index, int cell, int firstLine, int lineCount)> Parts { get; } = new();
     }
 
     /// <summary>
@@ -137,6 +149,66 @@ internal static class CoverageCore
                                                 start.HasValue ? sp : null, kicks, Tol, &handle);
         }
         Check(status);
+        return ReadPlan(handle);
+    }
+
+    /// <summary>
+    /// The plan with every travel outside the region, at least <paramref name="clearance"/>
+    /// from it; every line on the grid.
+    /// </summary>
+    public static unsafe Plan PlanCoverageOutside(List<Point2d[]> rings, double spacing, double angle,
+                                                  double phase, int link, double clearance,
+                                                  double extendAngle, Point2d start, int kicks)
+    {
+        (double[] xy, int[] counts) = Pack(rings);
+        double[] s = { start.X, start.Y };
+        IntPtr handle;
+        int status;
+        fixed (double* xp = xy)
+        fixed (int* cp = counts)
+        fixed (double* sp = s)
+        {
+            status = NativeMethods.CoveragePlanOutside(xp, cp, counts.Length, spacing, angle, phase, link,
+                                                       clearance, extendAngle, sp, kicks, Tol, &handle);
+        }
+        if ((status == -14 || status == -15) && handle != IntPtr.Zero)
+        {
+            // Where it is stuck comes back in a result of its own.
+            double[] at;
+            try
+            {
+                at = Doubles(handle, FStuck);
+            }
+            finally
+            {
+                NativeMethods.CoverageResultFree(handle);
+            }
+            throw new ArgumentException(StuckMessage(status, at));
+        }
+        Check(status);
+        return ReadPlan(handle);
+    }
+
+    // As coverage_path._unreachable_message and _blocked_message, in plane coordinates.
+    private static string StuckMessage(int status, double[] at)
+    {
+        const string head = "No order keeps every travel outside the region: ";
+        IFormatProvider inv = CultureInfo.InvariantCulture;
+        string Hint(double c) => c > 0.0
+            ? " A clearance of " + c.ToString("G6", inv) + " works."
+            : " No smaller clearance was found that works.";
+        if (status == -15 && at.Length >= 3)
+            return head + string.Format(inv, "the cell at ({0:F2}, {1:F2}) has no way in that keeps the clearance.", at[0], at[1]) +
+                   Hint(at[2]);
+        if (status == -14 && at.Length >= 5)
+            return head + string.Format(inv, "none joins ({0:F2}, {1:F2}) to ({2:F2}, {3:F2}).", at[0], at[1], at[2], at[3]) +
+                   Hint(at[4]);
+        return CoverageMessage(status);
+    }
+
+    // Reads a plan result and frees it.
+    private static Plan ReadPlan(IntPtr handle)
+    {
         try
         {
             var plan = new Plan();
@@ -147,8 +219,20 @@ internal static class CoverageCore
             int[] kinds = Ints(handle, FPieceKinds);
             List<Point2d[]> points = Split(Points(handle, FPiecePoints), Ints(handle, FPieceCounts));
             double[] visible = Doubles(handle, FPieceVisible);
-            for (int k = 0; k < kinds.Length; k++)
-                plan.Pieces.Add(new Piece { Kind = kinds[k], Points = points[k], Visible = visible[k] });
+            int[] partsPer = Ints(handle, FPieceParts);
+            List<Point2d[]> parts = Split(Points(handle, FPartPoints), Ints(handle, FPartCounts));
+            for (int k = 0, at = 0; k < kinds.Length; k++)
+            {
+                plan.Pieces.Add(new Piece
+                {
+                    Kind = kinds[k], Points = points[k], Visible = visible[k],
+                    VisibleParts = parts.GetRange(at, partsPer[k]),
+                });
+                at += partsPer[k];
+            }
+            int[] splits = Ints(handle, FSplits);
+            for (int k = 0; k + 3 < splits.Length; k += 4)
+                plan.Parts.Add((splits[k], splits[k + 1], splits[k + 2], splits[k + 3]));
             return plan;
         }
         finally
@@ -306,6 +390,11 @@ internal static class CoverageCore
         -7 => "Link must be 0 (zig-zag), 1 (one-way) or 2 (one-way with seam lines).",
         -8 => "Kicks cannot be negative.",
         -9 => "The cells left lie in another piece of the region: give one connected region at a time.",
+        -10 => "Link 2 lays seam lines off the line grid, and every line here stays on it: use 0 or 1.",
+        -11 => "Clearance must be greater than 0.",
+        -12 => "Extend Angle must lie strictly between -90 and 90 degrees.",
+        -13 => "Start must lie outside the region, not in a hole, and at least the clearance from it.",
+        -14 or -15 => "No order keeps every travel outside the region: a smaller clearance leaves more room.",
         _  => $"The native coverage path failed (status {status}).",
     };
 

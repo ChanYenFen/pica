@@ -96,6 +96,41 @@ def test_skip_row_ends_drops_row_ends_but_not_the_path_end():
     assert _close(pts[-1], (0.5, 0.5)) and _close(pts[0], (0.3, 0.0))
 
 
+def _xs(pts, y):
+    return [round(p[0], 9) for p in pts if abs(p[1] - y) < 1e-9]
+
+
+def test_a_lattice_point_close_to_a_row_end_moves_back_from_it():
+    """Step 4, min_step 0.4, columns at 0, 4, 8, 12: a row ending at 12.1
+    keeps its end, and 12 moves back to 11.7, so the last 4.1 is 3.7 and
+    0.4 rather than 4 and a step too short to keep. Before, the end was
+    dropped and the row stopped short of it."""
+    path = [(0.3, 0.0), (12.1, 0.0), (12.1, 0.5), (0.2, 0.5)]
+    pts = _lat(path, spacing=0.5, step=4.0, min_step=0.4)
+    assert _xs(pts, 0.0) == [0.3, 4.0, 8.0, 11.7, 12.1]
+    row = [p for p in pts if abs(p[1]) < 1e-9]
+    steps = [math.dist(p, q) for p, q in zip(row, row[1:])]
+    assert max(steps) <= 4.0 + 1e-9 and min(steps) >= 0.4 - 1e-9
+
+
+def test_a_lattice_point_close_to_a_row_start_moves_on_from_it():
+    """The same at the start: 4 stands 0.2 from 3.8 and moves to 4.2; 12,
+    0.5 from the end, stays."""
+    pts = _lat([(3.8, 0.0), (12.5, 0.0)], spacing=0.5, step=4.0, min_step=0.4)
+    assert _xs(pts, 0.0) == [3.8, 4.2, 8.0, 12.0, 12.5]
+
+
+def test_a_row_too_short_for_its_lattice_point_drops_it():
+    pts = _lat([(3.9, 0.0), (4.5, 0.0)], spacing=0.5, step=4.0, min_step=0.4)
+    assert _xs(pts, 0.0) == [3.9, 4.5]
+
+
+def test_a_row_end_left_out_moves_nothing():
+    path = [(0.3, 0.0), (12.1, 0.0), (11.9, 0.5), (0.5, 0.5)]
+    pts = _lat(path, spacing=0.5, step=4.0, skip_row_ends=True, min_step=0.4)
+    assert _xs(pts, 0.0) == [0.3, 4.0, 8.0, 12.0]
+
+
 def test_angle_turns_the_lattice_with_the_path():
     path = [(0.3, 0.0), (17.9, 0.0), (17.5, 0.5), (0.5, 0.5)]
     flat = _lat(path, spacing=0.5, step=4.0, phase=0.1)

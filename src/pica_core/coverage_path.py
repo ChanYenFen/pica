@@ -5,7 +5,8 @@ monotone cells), fill_cells (fill lines per cell, linked into one polyline
 per cell, walkable four ways; hatch_region does both),
 travel (join two points down the middle of the cells, hidden under later
 filling where it can be), plan (order the cells and their walks into
-one path). No trims anywhere: a travel always exists.
+one path). No trims anywhere: a travel always exists. plan_outside is
+plan with every travel outside the region instead, clear of it.
 
 Pure Python, no Rhino. The region is a list of closed rings in plane
 coordinates, read with the even-odd rule, so holes need no special marking
@@ -357,7 +358,7 @@ class Fill(object):
         return len(self.lines)
 
 
-def fill_cells(dec, spacing, phase=0.0, link=ZIGZAG, tol=DEFAULT_TOL):
+def fill_cells(dec, spacing, phase=0.0, link=ZIGZAG, tol=DEFAULT_TOL, grid_only=False):
     """Lay fill lines across every cell of a Decomposition and link each
     cell's lines into one polyline.
 
@@ -366,7 +367,7 @@ def fill_cells(dec, spacing, phase=0.0, link=ZIGZAG, tol=DEFAULT_TOL):
         phase + k * spacing for integer k, in the sweep frame, for every
         cell alike, so lines of neighbouring cells are collinear across a
         portal and the pattern reads as one. A cell too thin to catch a
-        grid line gets one line through its middle.
+        grid line gets one line through its middle, unless grid_only.
     A grid line exactly on a portal belongs to the cell above it; the cell
     below stops short of it, or that row would be filled twice.
     link: ZIGZAG, ONE_WAY or ONE_WAY_SEAMS, see their definitions. The
@@ -374,19 +375,25 @@ def fill_cells(dec, spacing, phase=0.0, link=ZIGZAG, tol=DEFAULT_TOL):
         differ, and ONE_WAY_SEAMS adds its seam lines, off the grid, to the
         cells' `lines` as well as their walks: travel is routed along them
         like any other line, so a walk that ends on one leaves cleanly.
+    grid_only: every line on the grid, so every two neighbouring lines are
+        exactly spacing apart: a cell too thin to catch a grid line gets
+        none and is left out of a plan, as a plain hatch leaves it.
+        ONE_WAY_SEAMS, whose seams lie off the grid, is refused with it.
     Returns one Fill per cell, in cell order.
     """
     if spacing <= 0.0:
         raise ValueError("spacing must be greater than 0")
     if link not in (ZIGZAG, ONE_WAY, ONE_WAY_SEAMS):
         raise ValueError("link must be ZIGZAG (0), ONE_WAY (1) or ONE_WAY_SEAMS (2)")
+    if grid_only and link == ONE_WAY_SEAMS:
+        raise ValueError("ONE_WAY_SEAMS lays its seams off the grid, which grid_only refuses")
     cb, sb = math.cos(dec.angle), math.sin(dec.angle)
     has_above = set(p.cell_a for p in dec.portals)
     zig = []
     for i, cell in enumerate(dec.cells):
         drop_top = i in has_above
-        pts, lines = _zigzag(cell.rows, spacing, phase, tol, True, drop_top)
-        mirrored, _ = _zigzag(cell.rows, spacing, phase, tol, False, drop_top)
+        pts, lines = _zigzag(cell.rows, spacing, phase, tol, True, drop_top, grid_only)
+        mirrored, _ = _zigzag(cell.rows, spacing, phase, tol, False, drop_top, grid_only)
         zig.append((pts, mirrored, lines))
     seams = _seam_lines(dec, [lines for _, _, lines in zig], tol) if link == ONE_WAY_SEAMS else {}
     fills = []
@@ -434,15 +441,18 @@ def _interval_at(rows, y):
     return xl, xr
 
 
-def _zigzag(rows, spacing, phase, tol, start_left=True, drop_top=False):
+def _zigzag(rows, spacing, phase, tol, start_left=True, drop_top=False, grid_only=False):
     """Fill one cell in the sweep frame: (points, lines), lines as (y, xl, xr).
 
     Lines are the grid lines inside the cell's height, bottom to top,
     walked in alternating directions, the lowest one left to right when
     start_left, else right to left. Between two lines the
-    polyline follows the cell's side chain through any row vertices in
-    between, so it stays inside a side that bends inward. drop_top leaves
-    out a line exactly on the cell's top.
+    polyline follows the cell's side chain through the corners in
+    between, so it stays inside a side that bends inward. A row vertex
+    the side runs straight through is left out: the cut puts one on every
+    side at the height of every vertex of the region, so most are only
+    that. drop_top leaves out a line exactly on the cell's top. grid_only
+    lays no line through the middle of a cell that catches none.
     """
     y_bot, y_top = rows[0][0], rows[-1][0]
     k0 = int(math.ceil((y_bot - phase) / spacing - 1e-9))
@@ -459,6 +469,8 @@ def _zigzag(rows, spacing, phase, tol, start_left=True, drop_top=False):
         if xl is not None and xr - xl > tol:
             lines.append((y, xl, xr))
     if not lines:
+        if grid_only:
+            return [], []
         y = 0.5 * (y_bot + y_top)
         xl, xr = _interval_at(rows, y)
         if xl is None or xr - xl <= tol:
@@ -475,9 +487,11 @@ def _zigzag(rows, spacing, phase, tol, start_left=True, drop_top=False):
             # runs left to right. Index into (y, xl, xr).
             side = 1 if left_to_right else 2
             start = (xl, y) if left_to_right else (xr, y)
-            for row in rows:
-                if y_prev < row[0] < y:
-                    _add_corner(pts, (row[side], row[0]), start, tol)
+            chain = [(row[side], row[0]) for row in rows if y_prev < row[0] < y]
+            for i, v in enumerate(chain):
+                nxt = chain[i + 1] if i + 1 < len(chain) else start
+                if not _on_segment(v, pts[-1], nxt, tol):
+                    _add_corner(pts, v, start, tol)
         if left_to_right:
             pts.append((xl, y))
             pts.append((xr, y))
@@ -776,12 +790,22 @@ def _shown(pieces, hidden):
     return s
 
 
-def _search(adj, src, hidden, targets=()):
+# A search compares visible lengths snapped to this grid (2**-30 of a unit):
+# two ways that show the same stretch, measured off segments of different
+# lengths, differ in the last bits, and that noise used to pick a way four
+# times longer. Multiples of it add exactly, so ties stay ties, and the C++
+# snaps the same way.
+_VIS_GRID = float(2 ** 30)
+
+
+def _search(adj, src, hidden, targets=(), relaxed=None):
     """Dijkstra from src over links (node, length, pieces, via), cost
     (visible length, length) for the given hidden set; via holds the points
     a contracted link passes through on the way. Stops once every node in
     targets is settled, if any are given. Returns (dist, prev), prev[v]
-    being (u, via) for the link that reached v."""
+    being (u, via) for the link that reached v. relaxed, if given, is a
+    list the nodes whose links were read are appended to: hidden is read
+    only through those links' pieces."""
     n = len(adj)
     dist = [None] * n
     prev = [None] * n
@@ -796,12 +820,16 @@ def _search(adj, src, hidden, targets=()):
             left.discard(u)
             if not left:
                 break
+        if relaxed is not None:
+            relaxed.append(u)
         for v, length, pieces, via in adj[u]:
             # _shown, inlined: this loop is where a plan spends its time.
             shown = 0.0
             for piece_length, cells in pieces:
                 if cells.isdisjoint(hidden):
                     shown += piece_length
+            if shown:
+                shown = math.floor(shown * _VIS_GRID + 0.5) / _VIS_GRID
             nd = (vis + shown, length_so_far + length)
             if dist[v] is None or nd < dist[v]:
                 dist[v] = nd
@@ -851,7 +879,9 @@ class _Router(object):
         self.mids = []  # (node, cell, line) for attaching ends
         self._attached = {}
         self._pieces = {}
+        self._hops = set()  # segments whose pieces are a hop's single piece
         self._costs = {}
+        self._read = {}
         self._gaps = {}
         self._corners = None
         # No travel passes through a corner of the outline: there a thread
@@ -956,11 +986,78 @@ class _Router(object):
                         both = frozenset([below, above]).union(*[cells for _, cells in step])
                         key = (e, q) if e <= q else (q, e)
                         self._pieces[key] = [(sum(length for length, _ in step), both)]
+                        self._hops.add(key)
                         node = self._add_node(q)
                         link_in(node, cell, from_top)
                         self.hops.setdefault(e, []).append(node)
                         self._anchors.add(node)
                         break
+
+        # Drops: from every walk end straight across the rows, up and down,
+        # onto the first and last line of each other cell the way reaches
+        # before it leaves the region or meets a corner of the outline. A
+        # walk end lying on such a line is attached to every foot on it, so
+        # a travel can cross the rows to the line it starts on and run along
+        # that line to the end it wants. Without them the only way onto a
+        # line was through its midpoint: an entry at the far end of a long
+        # line was reached by running past it to the middle and back, over
+        # cells already filled.
+        # Every foot lies on the perpendicular from the end, so along one
+        # direction each way contains the nearer ones: the first that fails
+        # ends that direction.
+        self.drops = {}       # walk end -> foot nodes
+        self._line_feet = {}  # (cell, line) -> foot nodes on that line
+        self._hung = {}       # foot node made here -> the midpoint it hangs from
+        feet = {}             # foot point -> node
+        mid_of = {(c, k): node for node, c, k in self.mids}
+        hop_at = {}           # hop landing point -> its node, the first made
+        for n in sorted(n for ns in self.hops.values() for n in ns):
+            hop_at.setdefault(self.nodes[n], n)
+        end_lines = []        # (cell, line index) of every first and last line
+        for c, f in enumerate(fills):
+            if f.lines:
+                end_lines.append((c, 0))
+                if len(f.lines) > 1:
+                    end_lines.append((c, len(f.lines) - 1))
+        for c, f in enumerate(fills):
+            if not f.lines:
+                continue
+            ends = list(dict.fromkeys(pt for w in f.walks for pt in (w[0], w[-1])))
+            for e in ends:
+                up, down = [], []
+                for c2, k in end_lines:
+                    if c2 == c:
+                        continue
+                    a, b = fills[c2].lines[k]
+                    foot = _foot_on_segment(e, a, b, tol)
+                    if foot is None or _dist(e, foot) <= tol:
+                        continue
+                    above = (b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]) > 0.0
+                    (down if above else up).append((_dist(e, foot), c2, k, foot))
+                for side in (down, up):
+                    side.sort(key=lambda h: h[0])
+                    for _, c2, k, foot in side:
+                        if self.pieces(e, foot) is None:
+                            break
+                        # Only onto a line the midline runs through, and not
+                        # onto the boundary: a foot must join the graph.
+                        mid = mid_of.get((c2, k))
+                        if mid is None or on_boundary(foot):
+                            continue
+                        node = feet.get(foot)
+                        if node is None:
+                            node = hop_at.get(foot)
+                        if node is None:
+                            if self.pieces(foot, self.nodes[mid]) is None:
+                                continue
+                            node = self._add_node(foot)
+                            self._link(node, mid)
+                            self._hung[node] = mid
+                        feet[foot] = node
+                        self.drops.setdefault(e, []).append(node)
+                        on_line = self._line_feet.setdefault((c2, k), [])
+                        if node not in on_line:
+                            on_line.append(node)
         self._contract()
 
     def _contract(self):
@@ -969,20 +1066,30 @@ class _Router(object):
         run's points as via and its pieces end to end. Searches then run
         over a few nodes per cell instead of one per fill line, and find the
         same costs. An end attached to a folded node unfolds it for that
-        search (see route), through self.folded."""
+        search (see route), through self.folded.
+
+        A foot made for the drops hangs from its line's midpoint by its one
+        link, so no search passes through it: a path that reaches it can
+        only go back. It is left out, and folded like a run's node: a search
+        adds it only when an end attaches to it. The graph searched is then
+        the one without drops, where a foot in it would make every search
+        settle all the feet it reaches."""
         n = len(self.nodes)
-        keep = [len(self.adj[i]) != 2 or i in self._anchors for i in range(n)]
+        hung = self._hung
+        adj = [[] if i in hung else [e for e in a if e[0] not in hung]
+               for i, a in enumerate(self.adj)]
+        keep = [len(adj[i]) != 2 or i in self._anchors for i in range(n)]
         self.cadj = [[] for _ in range(n)]
         self.folded = {}  # node -> [(end, length, pieces, via)] toward both ends
         for u in range(n):
             if not keep[u]:
                 continue
-            for v, length, pieces in self.adj[u]:
+            for v, length, pieces in adj[u]:
                 run, lengths, piece_runs = [], [length], [pieces]
                 prev, cur = u, v
                 while not keep[cur] and cur not in run:
                     run.append(cur)
-                    nxt = [e for e in self.adj[cur] if e[0] != prev]
+                    nxt = [e for e in adj[cur] if e[0] != prev]
                     if not nxt:
                         break
                     prev, cur = cur, nxt[0][0]
@@ -997,6 +1104,9 @@ class _Router(object):
                     self.folded.setdefault(x, []).append(
                         (u, sum(lengths[:i + 1]), _merge_pieces(piece_runs[:i + 1]),
                          [self.nodes[y] for y in reversed(run[:i])]))
+        for f, mid in hung.items():
+            (m, length, pieces), = self.adj[f]
+            self.folded[f] = [(m, length, pieces, [])]
 
     def _add_node(self, p):
         self.nodes.append(p)
@@ -1041,6 +1151,14 @@ class _Router(object):
         return False
 
     def _cut_into_pieces(self, a, b):
+        spans = self._cut_spans(a, b)
+        if spans is None:
+            return None
+        return [(piece, cells) for _, _, piece, cells in spans]
+
+    def _cut_spans(self, a, b):
+        """_cut_into_pieces with where each piece lies: (t0, t1, length,
+        cells), t along ab."""
         tol = self.tol
         if not self._cells_at(a) or not self._cells_at(b):
             return None
@@ -1070,11 +1188,41 @@ class _Router(object):
             cells = frozenset(self._cells_at((a[0] + tm * dx, a[1] + tm * dy)))
             if not cells:
                 return None
-            out.append((piece, cells))
+            out.append((t0, t1, piece, cells))
         return out
 
     def visible(self, path, hidden):
         return sum(_shown(self.pieces(a, b), hidden) for a, b in zip(path, path[1:]))
+
+    def visible_parts(self, path, hidden):
+        """The stretches of path that visible counts, as polylines: each
+        piece outside the hidden cells, and a hop whole when it shows.
+        Stretches that meet are joined."""
+        tol = self.tol
+        parts = []
+        last = None
+        for a, b in zip(path, path[1:]):
+            key = (a, b) if a <= b else (b, a)
+            if self.pieces(a, b) is None:
+                continue
+            if key in self._hops:
+                cells = self._pieces[key][0][1]
+                spans = [] if not cells.isdisjoint(hidden) else [(0.0, 1.0)]
+            else:
+                spans = [(t0, t1) for t0, t1, _, cells in self._cut_spans(*key)
+                         if cells.isdisjoint(hidden)]
+                if key != (a, b):
+                    spans = [(1.0 - t1, 1.0 - t0) for t0, t1 in reversed(spans)]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            for t0, t1 in spans:
+                p0 = a if t0 == 0.0 else (a[0] + t0 * dx, a[1] + t0 * dy)
+                p1 = b if t1 == 1.0 else (a[0] + t1 * dx, a[1] + t1 * dy)
+                if last is not None and _same(last[-1], p0, tol):
+                    last.append(p1)
+                else:
+                    last = [p0, p1]
+                    parts.append(last)
+        return parts
 
     def _attach(self, p):
         """Links from p into the midline: to the midpoint of the line p lies
@@ -1090,6 +1238,7 @@ class _Router(object):
 
     def _find_attachments(self, p):
         targets = list(self.hops.get(p, []))
+        targets.extend(self.drops.get(p, []))
         for c, f in enumerate(self.fills):
             for k, (a, b) in enumerate(f.lines):
                 if not _on_segment(p, a, b, self.tol):
@@ -1098,6 +1247,7 @@ class _Router(object):
                     targets.extend(self.ways_up.get(c, []))
                 if k == 0:
                     targets.extend(self.ways_down.get(c, []))
+                targets.extend(self._line_feet.get((c, k), []))
         for node, c, k in self.mids:
             a, b = self.fills[c].lines[k]
             if _on_segment(p, a, b, self.tol):
@@ -1115,10 +1265,12 @@ class _Router(object):
                 return [(node, _dist(p, self.nodes[node]), pieces)]
         return out
 
-    def route(self, start, goals, hidden, paths=True):
+    def route(self, start, goals, hidden, paths=True, read=None):
         """The cheapest travel from start to each goal, as (cost, path),
         cost (visible length, length); path None only when the goal is in
-        another piece of the region, or when paths is False. No direct
+        another piece of the region, or when paths is False. read, if
+        given, is a set the cells whose hidden state the answer depends on
+        are added to. No direct
         start-to-goal link: between two fill ends it could run along the
         boundary, which is the one place a travel must not be."""
         n0 = len(self.nodes)
@@ -1132,6 +1284,8 @@ class _Router(object):
                 for end, length, pieces, via in self.folded[x]:
                     adj[x].append((end, length, pieces, via))
                     adj[end].append((x, length, pieces, via[::-1]))
+                if x in self._hung:
+                    unfold(self._hung[x])  # the midpoint it hangs from, if folded
 
         for node, length, pieces in self._attach(start):
             unfold(node)
@@ -1141,7 +1295,13 @@ class _Router(object):
             for node, length, pieces in self._attach(goal):
                 unfold(node)
                 adj[node].append((n0 + 1 + g, length, pieces, ()))  # into the goal only
-        dist, prev = _search(adj, n0, hidden, range(n0 + 1, n0 + 1 + len(goals)))
+        relaxed = [] if read is not None else None
+        dist, prev = _search(adj, n0, hidden, range(n0 + 1, n0 + 1 + len(goals)), relaxed)
+        if read is not None:
+            for u in relaxed:
+                for _, _, pieces, _ in adj[u]:
+                    for _, cells in pieces:
+                        read.update(cells)
 
         out = []
         for g, goal in enumerate(goals):
@@ -1151,17 +1311,37 @@ class _Router(object):
                 path = _walk_back(nodes, prev, n0 + 1 + g) if paths else None
                 out.append((dist[n0 + 1 + g], path))
             else:
+                if read is not None:
+                    read.update(range(len(self.fills)))  # the fallback reads it all
                 out.append(self._corner_route(start, goal, hidden))
         return out
 
     def costs(self, start, goals, hidden):
-        """route's costs alone (None for an unreachable goal), remembered:
-        an order search asks for the same exit, entries and filled set
-        many times over."""
+        """route's costs alone (None for an unreachable goal), remembered.
+
+        An order search asks for the same exit and entries many times over,
+        with filled sets that differ only in cells far away: moving one cell
+        shifts every cell between its old and new place, and each travel in
+        that stretch is asked again with that one cell changed. A search
+        reads the filled set only through the pieces of the links it
+        relaxes, so its answer holds for any filled set that agrees on
+        those cells: the same steps run in the same order. Each answer is
+        kept with the cells it read and their hidden state then."""
         key = (start, goals, hidden)
-        if key not in self._costs:
-            self._costs[key] = [cost for cost, _ in self.route(start, list(goals), hidden, paths=False)]
-        return self._costs[key]
+        found = self._costs.get(key)
+        if found is not None:
+            return found
+        seen = self._read.setdefault((start, goals), [])
+        for read, state, costs in seen:
+            if hidden & read == state:
+                self._costs[key] = costs
+                return costs
+        read = set()
+        costs = [cost for cost, _ in self.route(start, list(goals), hidden, paths=False, read=read)]
+        read = frozenset(read)
+        seen.append((read, hidden & read, costs))
+        self._costs[key] = costs
+        return costs
 
     def _corner_route(self, start, goal, hidden):
         """The fallback, for ends the midline does not join (cells meeting
@@ -1352,16 +1532,20 @@ class Piece(object):
     cell       the cell filled (FILL), or None
     direction  the walk the cell is filled in (FILL), or None
     visible    length of the travel no filling covers (TRAVEL), else 0
+    visible_parts  the stretches of the travel no filling covers, as
+               polylines in path order (TRAVEL), else []: what visible
+               measures
     """
 
-    __slots__ = ("kind", "points", "cell", "direction", "visible")
+    __slots__ = ("kind", "points", "cell", "direction", "visible", "visible_parts")
 
-    def __init__(self, kind, points, cell=None, direction=None, visible=0.0):
+    def __init__(self, kind, points, cell=None, direction=None, visible=0.0, visible_parts=None):
         self.kind = kind
         self.points = points
         self.cell = cell
         self.direction = direction
         self.visible = visible
+        self.visible_parts = visible_parts if visible_parts is not None else []
 
     @property
     def length(self):
@@ -1374,13 +1558,17 @@ class Plan(object):
 
     order  [(cell, direction)] in the order filled
     pieces [Piece], fills and travels alternating where a travel is needed
+    parts  {index: (cell, first line, line count)}: where plan_outside
+           filled a cell in two parts, the index each part has in order
+           and pieces in place of the cell's own; empty otherwise
     """
 
-    __slots__ = ("order", "pieces")
+    __slots__ = ("order", "pieces", "parts")
 
-    def __init__(self, order, pieces):
+    def __init__(self, order, pieces, parts=None):
         self.order = order
         self.pieces = pieces
+        self.parts = parts if parts is not None else {}
 
     @property
     def path(self):
@@ -1398,6 +1586,11 @@ class Plan(object):
         return sum(p.visible for p in self.pieces if p.kind == TRAVEL)
 
     @property
+    def visible_parts(self):
+        """Every travel's visible stretches, in path order."""
+        return [part for p in self.pieces if p.kind == TRAVEL for part in p.visible_parts]
+
+    @property
     def travel_length(self):
         return sum(p.length for p in self.pieces if p.kind == TRAVEL)
 
@@ -1409,6 +1602,33 @@ class Plan(object):
     def cost(self):
         """What an order is judged by: visible length first, then travel."""
         return (self.visible_length, self.travel_length)
+
+
+class Coverage(object):
+    """A plan with the line grid it was laid on: what resample_on_lattice
+    needs besides its own steps. The Grasshopper Plan Coverage hands one
+    to Resample On Lattice, so the resample cannot be given another
+    spacing or angle than the fills were laid with.
+
+    plan     a Plan, in the working plane's coordinates
+    spacing, angle, phase  the line grid, as fill_cells and decompose took it
+    plane    the caller's working plane, carried along untouched
+    """
+
+    __slots__ = ("plan", "spacing", "angle", "phase", "plane")
+
+    def __init__(self, plan, spacing, angle, phase, plane=None):
+        self.plan = plan
+        self.spacing = spacing
+        self.angle = angle
+        self.phase = phase
+        self.plane = plane
+
+    @property
+    def runs(self):
+        """The pieces as resample_on_lattice takes them: (points, free),
+        free for a travel."""
+        return [(p.points, p.kind == TRAVEL) for p in self.plan.pieces]
 
 
 def plan(dec, fills, start=None, kicks=KICKS, tol=DEFAULT_TOL):
@@ -1445,15 +1665,63 @@ def plan(dec, fills, start=None, kicks=KICKS, tol=DEFAULT_TOL):
         raise ValueError("tol cannot be negative")
     if len(fills) != len(dec.cells):
         raise ValueError("fills must be one per cell of dec")
-    router = _Router(dec, fills, tol)
     todo = [c for c in range(len(dec.cells)) if fills[c].lines]
     if not todo:
         return Plan([], [])
+    if not _one_piece(dec, todo, tol):
+        raise ValueError("the cells left lie in another piece of the region")
+    router = _Router(dec, fills, tol)
     first = None if start is not None else (todo[0], FORWARD)
     seed = _greedy(router, fills, todo, start, first)
     cells = [c for c, _ in seed.order]
     cells, _, walks = _improve(router, fills, cells, start, tol, kicks)
     return _assemble(router, fills, cells, walks, start)
+
+
+def _one_piece(dec, todo, tol):
+    """Whether the cells in todo lie in one piece of the region: joined
+    through cells sharing a portal, or touching at a point, as at a pinch,
+    where the corner fallback passes. Checked before planning because the
+    planner finds out only by searching: every travel to the other piece
+    fails over to the corner search, which then covers the whole region,
+    and a region of two large pieces ran for minutes before the greedy
+    seed ran out of cells it could reach."""
+    n = len(dec.cells)
+    root = list(range(n))
+
+    def find(c):
+        while root[c] != c:
+            root[c] = root[root[c]]
+            c = root[c]
+        return c
+
+    for p in dec.portals:
+        root[find(p.cell_a)] = find(p.cell_b)
+    boxes = []
+    for cell in dec.cells:
+        xs = [v[0] for v in cell.outline]
+        ys = [v[1] for v in cell.outline]
+        boxes.append((min(xs) - tol, min(ys) - tol, max(xs) + tol, max(ys) + tol))
+
+    def touch(a, b):
+        for u, w in ((a, b), (b, a)):
+            ring = dec.cells[w].outline
+            for v in dec.cells[u].outline:
+                for k in range(len(ring)):
+                    if _on_segment(v, ring[k], ring[(k + 1) % len(ring)], tol):
+                        return True
+        return False
+
+    for a in range(n):
+        for b in range(a + 1, n):
+            if find(a) == find(b):
+                continue
+            ba, bb = boxes[a], boxes[b]
+            if ba[0] > bb[2] or bb[0] > ba[2] or ba[1] > bb[3] or bb[1] > ba[3]:
+                continue
+            if touch(a, b):
+                root[find(a)] = find(b)
+    return len({find(c) for c in todo}) == 1
 
 
 def _greedy(router, fills, todo, start, first):
@@ -1514,11 +1782,12 @@ def _forward(router, fills, cells, start, table=None, lo=0):
 def _row(router, fills, cells, start, k, prev, cut=None):
     """Row k of the forward table, from row k - 1's costs (prev).
 
-    cut, if given, is (best, tol, rest): rest a floor on everything after
-    leaving cells[k - 1], in both terms. A walk of cells[k - 1] whose cost
-    plus rest is no better than best is not travelled from, since nothing
-    through it can beat best; the row is then exact for every order that
-    does, which is all _spliced_cost needs."""
+    cut, if given, is (best, tol, rest): rest[dp] a floor on everything
+    after leaving cells[k - 1] walked dp, in both terms, None if nothing
+    can follow. A walk of cells[k - 1] whose cost plus its rest is no
+    better than best is not travelled from, since nothing through it can
+    beat best; the row is then exact for every order that does, which is
+    all _spliced_cost needs."""
     if k == 0:
         if start is None:
             return [(0.0, 0.0)] * 4, None
@@ -1531,7 +1800,8 @@ def _row(router, fills, cells, start, k, prev, cut=None):
             continue
         if cut is not None:
             best, tol, rest = cut
-            if not _better((prev[dp][0] + rest[0], prev[dp][1] + rest[1]), best, tol):
+            if rest[dp] is None or not _better(
+                    (prev[dp][0] + rest[dp][0], prev[dp][1] + rest[dp][1]), best, tol):
                 continue
         step = router.costs(fills[cells[k - 1]].walks[dp][-1], entries, hidden)
         for d in range(4):
@@ -1583,24 +1853,56 @@ def _floor(costs):
     return (min(c[0] for c in found), min(c[1] for c in found))
 
 
-def _gap(router, fills, a, b):
-    """No travel from an exit of cell a to an entry of cell b is shorter
-    than this, whatever is filled: the shortest such travel when every
-    cell is still to come, so that none shows and only length counts.
-    Every travel runs on the same graph, so its length is at least that.
-    Where the graph does not join them, the straight distance."""
+def _gaps(router, fills, a, b):
+    """gaps[d][e]: no travel from the end of cell a walked d to the start
+    of cell b walked e is shorter than this, whatever is filled: the
+    shortest such travel when every cell is still to come, so that none
+    shows and only length counts. Every travel runs on the same graph, so
+    its length is at least that. Where the graph does not join them, the
+    straight distance."""
     key = (a, b)
     found = router._gaps.get(key)
     if found is None:
         everything = frozenset(range(len(fills)))
         entries = _entries(fills, b)
-        found = math.inf
+        found = []
         for d in range(4):
             exit_ = fills[a].walks[d][-1]
-            for q, cost in zip(entries, router.costs(exit_, entries, everything)):
-                found = min(found, cost[1] if cost is not None else _dist(exit_, q))
+            found.append(tuple(cost[1] if cost is not None else _dist(exit_, q)
+                               for q, cost in zip(entries, router.costs(exit_, entries, everything))))
+        found = tuple(found)
         router._gaps[key] = found
     return found
+
+
+def _ahead(router, fills, cand, back, first, last, hi):
+    """ahead[k][d] for k in first..last: a floor, in both terms, on the
+    cost from the end of cand[k] walked d to the end of the order; None if
+    nothing can follow. Past hi it is back[hi + 1]; before, each travel
+    is floored by _gaps, and each cell is left by the walk it was entered
+    by. That last part is what a floor per pair of cells misses: taking
+    each pair's least gap on its own lets a cell be entered and left at
+    the same end, as if crossing it were free."""
+    n = len(cand)
+    ahead = {last: list(back[hi + 1]) if hi + 1 < n else [(0.0, 0.0)] * 4}
+    for k in range(last - 1, first - 1, -1):
+        gaps, nxt = _gaps(router, fills, cand[k], cand[k + 1]), ahead[k + 1]
+        row = []
+        for d in range(4):
+            found = [(nxt[e][0], gaps[d][e] + nxt[e][1]) for e in range(4) if nxt[e] is not None]
+            row.append((min(f[0] for f in found), min(f[1] for f in found)) if found else None)
+        ahead[k] = row
+    return ahead
+
+
+def _through(costs, ahead):
+    """A floor, in both terms, on finishing the order from a row's costs:
+    each walk's cost plus what lies ahead of it. None if no walk does."""
+    found = [(c[0] + a[0], c[1] + a[1]) for c, a in zip(costs, ahead)
+             if c is not None and a is not None]
+    if not found:
+        return None
+    return (min(f[0] for f in found), min(f[1] for f in found))
 
 
 def _spliced_cost(router, fills, cells, cand, start, table, back, lo, best, tol):
@@ -1610,12 +1912,12 @@ def _spliced_cost(router, fills, cells, cand, start, table, back, lo, best, tol)
     current order's, so the cost from there on is back[hi + 1]: only rows
     lo to hi + 1 are computed.
 
-    Gives up, returning None, once cand provably cannot beat best: the
-    rows computed so far, plus _gap for each travel still to cost, plus
-    the cheapest finish, is already no better. No travel is shorter than
-    its _gap and no part of it shows less than nothing, so this bound is
-    under the true cost in both terms. The bound is tried before any row
-    is computed, which is what saves the most."""
+    Gives up, returning None, once cand provably cannot beat best: each
+    walk's cost so far plus _ahead's floor for it, the least over walks,
+    is already no better. No travel is shorter than its _gaps and no part
+    of it shows less than nothing, so this bound is under the true cost in
+    both terms. The bound is tried before any row is computed, which is
+    what saves the most."""
     n = len(cand)
     hi = n - 1
     while hi >= lo and cand[hi] == cells[hi]:
@@ -1623,41 +1925,34 @@ def _spliced_cost(router, fills, cells, cand, start, table, back, lo, best, tol)
     if hi < lo:
         return None  # the same order
     last = min(hi + 1, n - 1)
-    finish = _floor(back[hi + 1]) if hi + 1 < n else (0.0, 0.0)
-    if finish is None:
+    if hi + 1 < n and all(b is None for b in back[hi + 1]):
         return None
-    # run: the length floor of every travel into rows lo..last;
-    # floors[k]: of those into rows k+1..last.
-    run = 0.0
-    floors = {}
-    for k in range(last, lo - 1, -1):
-        floors[k] = run
-        if k >= 1:
-            run += _gap(router, fills, cand[k - 1], cand[k])
-    # Before any row: the row before lo, plus every travel from lo on.
+    ahead = None
     if best is not None:
+        # Before any row: the row before lo, plus everything from there.
+        ahead = _ahead(router, fills, cand, back, max(lo - 1, 0), last, hi)
         if lo == 0:
-            head = (0.0, 0.0)
-            if start is not None:
-                head = (0.0, min(_dist(start, q) for q in _entries(fills, cand[0])))
+            if start is None:
+                head = [(0.0, 0.0)] * 4
+            else:
+                head = [(0.0, _dist(start, q)) for q in _entries(fills, cand[0])]
+            bound = _through(head, ahead[0])
         else:
-            head = _floor(table[lo - 1][0])
-        if head is not None and not _better(
-                (head[0] + finish[0], head[1] + run + finish[1]), best, tol):
+            bound = _through(table[lo - 1][0], ahead[lo - 1])
+        if bound is None or not _better(bound, best, tol):
             return None
     prev = table[lo - 1][0] if lo else None
     for k in range(lo, last + 1):
         cut = None
         if best is not None and k >= 1:
-            cut = (best, tol, (finish[0], _gap(router, fills, cand[k - 1], cand[k])
-                               + floors[k] + finish[1]))
+            cut = (best, tol, ahead[k - 1])
         row, _ = _row(router, fills, cand, start, k, prev, cut)
-        low = _floor(row)
-        if low is None:
+        if _floor(row) is None:
             return None
-        if best is not None and k < last and not _better(
-                (low[0] + finish[0], low[1] + floors[k] + finish[1]), best, tol):
-            return None
+        if best is not None and k < last:
+            bound = _through(row, ahead[k])
+            if bound is None or not _better(bound, best, tol):
+                return None
         prev = row
     if hi + 1 >= n:
         return _lowest(prev)
@@ -1780,7 +2075,743 @@ def _assemble(router, fills, cells, walks, start):
             _, path = router.route(pos, [walk[0]], hidden)[0]
             path = router.shortcut(path, hidden)
             if not _same(path[0], path[-1], router.tol):
-                pieces.append(Piece(TRAVEL, path, visible=router.visible(path, hidden)))
+                pieces.append(Piece(TRAVEL, path, visible=router.visible(path, hidden),
+                                    visible_parts=router.visible_parts(path, hidden)))
+        order.append((c, d))
+        pieces.append(Piece(FILL, list(walk), cell=c, direction=d))
+        pos = walk[-1]
+    return Plan(order, pieces)
+
+
+# --- travel outside the region -----------------------------------------------
+
+# Round a corner of the region, a travel outside keeps the clearance on an
+# arc, drawn as a polygon about it: one side for each this much turn at most.
+ARC_STEP = math.pi / 8
+
+# A lead that cannot leave the region straight turns this much at a time
+# until it can, short of turning back.
+LEAD_STEP = math.pi / 36
+
+_OUTSIDE_FAILED = "no order found keeps every travel outside the region"
+
+
+def plan_outside(dec, fills, clearance, extend_angle=0.0, start=(0.0, 0.0), kicks=KICKS,
+                 tol=DEFAULT_TOL):
+    """Order the cells and pick each one's walk as plan does, with every
+    travel outside the region: it crosses no cell, filled or not, so none
+    of it shows and only its length counts.
+
+    A travel leaves a walk straight on along its last line, out of the
+    region until it is `clearance` from it (the lead out), takes the
+    shortest way that keeps that clearance, and comes in along the next
+    walk's first line the same way (the lead in). Travels may cross each
+    other. A hole is outside too, but it is used only where the order cannot
+    do without: costs are (travels inside a hole, travel length), compared
+    in order.
+
+    clearance: how far from the region a travel keeps; > 0. A hole or a gap
+        narrower than twice that has no room for one.
+    extend_angle: radians, |angle| < pi/2. Turns each lead about the end of
+        its line, away from the cell's other lines when positive. A lead
+        that would then enter the region goes straight instead, and one
+        that cannot go straight either takes the shortest turn that gets
+        clear (see _OutsideRouter._lead). An end no lead leaves is shut
+        in: the last walk may end there, no other.
+    start: where the path starts: outside the region, not in a hole, and
+        at least the clearance from it. Always a point, so the first walk
+        is entered from the outside like every other.
+    kicks: restarts of the order search, as plan.
+    For lines exactly spacing apart everywhere, fill with grid_only.
+
+    A piece of the outside (a hole) that no cell carries the path into
+    cannot be visited: a cell with an even count of lines, zig-zag, leaves
+    on the side it entered, so a hole whose cells all have even counts is
+    never reached, nor a cell lying only between such holes. Before the
+    search, such a cell beside a piece already reached is split after its
+    first line, into two parts of odd counts that each cross; repeated
+    until every cell can be reached (_open_up). The lines stay where they
+    were; only the part's join between them becomes a travel. A part has
+    its own index past the cells, in plan.parts.
+
+    The order search is plan's, on a fixed table: what a travel costs does
+    not depend on which cells are filled. Its seed takes the cheapest next
+    walk that still leaves every remaining cell reachable outside, as an
+    Euler trail is found, so it does not strand cells that open onto a hole
+    it has left. Raises ValueError when no order found keeps every travel
+    outside, saying where: a cell no way into keeps the clearance, or else
+    a travel the order could not avoid; and a smaller clearance that does
+    plan, if one is found (_workable_clearance). Returns a Plan; its first
+    piece is the travel from start.
+    """
+    if not clearance > 0.0:
+        raise ValueError("clearance must be greater than 0")
+    if not abs(extend_angle) < 0.5 * math.pi:
+        raise ValueError("extend_angle must lie strictly between -pi/2 and pi/2")
+    if kicks < 0:
+        raise ValueError("kicks cannot be negative")
+    if tol < 0.0:
+        raise ValueError("tol cannot be negative")
+    if len(fills) != len(dec.cells):
+        raise ValueError("fills must be one per cell of dec")
+    if start is None:
+        raise ValueError("start must be a point outside the region")
+    start = (float(start[0]), float(start[1]))
+    todo = [c for c in range(len(dec.cells)) if fills[c].lines]
+    if not todo:
+        return Plan([], [])
+    router = _OutsideRouter(dec, fills, todo, clearance, extend_angle, start, tol)
+    hatch, cells_todo = fills, todo
+    fills, todo, parts = _open_up(router, list(fills), todo, start)
+    stuck = _unreachable(router, fills, todo, start)
+    if stuck is not None:
+        limit = _workable_clearance(dec, hatch, cells_todo, clearance, extend_angle, start, tol)
+        raise ValueError(_unreachable_message(_middle(fills[stuck]), limit))
+    cells = _seed_outside(router, fills, todo, start)
+    cells, _, walks = _improve(router, fills, cells, start, tol, kicks)
+    blocked = _first_blocked(router, fills, cells, walks, start)
+    if blocked is not None:
+        limit = _workable_clearance(dec, hatch, cells_todo, clearance, extend_angle, start, tol)
+        raise ValueError(_blocked_message(blocked[0], blocked[1], limit))
+    plan = _assemble_outside(router, fills, cells, walks, start)
+    plan.parts = parts
+    return plan
+
+
+class _OutsideRouter(object):
+    """Travel outside the region, for plan_outside: the order search's
+    questions answered as _Router answers them, from a fixed table, so
+    `hidden` is ignored.
+
+    The graph's nodes are the leads' outer ends, the start, and the corners
+    of the polygons drawn about the region's convex corners at the
+    clearance (ARC_STEP); a link joins two nodes when the segment between
+    them keeps the clearance from every edge of the region, tested against
+    all of them. Distances are Dijkstra's, from each node as it is asked.
+
+    A cost is (travels inside a hole, length). Where the outside does not
+    join the two ends, it is (blocked, straight distance): blocked is more
+    than any count of holes, so the search still compares orders that need
+    such a travel, and gets rid of them first."""
+
+    def __init__(self, dec, fills, todo, clearance, extend_angle, start, tol):
+        self.tol = tol
+        self._gaps = {}
+        self._clear = clearance - tol
+        self._rings = dec.rings
+        self._edges = [(r[i], r[(i + 1) % len(r)]) for r in dec.rings for i in range(len(r))]
+        self._grid_edges(clearance)
+        self.blocked = float(len(fills) + 1)
+        self.nodes, self.lead_length, self.adj = [], [], []
+        self._node = {}
+        self.shut = 0
+        self._clearance = clearance
+        self._nrm = (-math.sin(dec.angle), math.cos(dec.angle))
+        self._turn = (math.cos(extend_angle), math.sin(extend_angle))
+        self._turns = [(math.cos(k * LEAD_STEP), math.sin(k * LEAD_STEP))
+                       for k in range(1, int(math.ceil(math.pi / LEAD_STEP - 1e-9)))]
+        for c in todo:
+            self._leads(fills[c])
+        if not self._free(start) or any(_point_in_ring(start, r) for r in self._rings):
+            raise ValueError("start must lie outside the region, not in a hole, "
+                             "and at least the clearance from it")
+        self._node[start] = self._add(start, 0.0)
+        for node in self._arc_nodes(clearance):
+            if self._free(node):
+                self._add(node, 0.0)
+        self._link(0)
+
+    def add_fills(self, fills):
+        """Leads for the ends of further fills (the parts of a split cell),
+        linked into the graph."""
+        first = len(self.nodes)
+        for fill in fills:
+            self._leads(fill)
+        self._link(first)
+
+    def _leads(self, fill):
+        for walk in fill.walks:
+            for end, inner in ((walk[0], walk[1]), (walk[-1], walk[-2])):
+                if end not in self._node:
+                    self._node[end] = self._lead(end, inner, fill)
+                    self.shut += self._node[end] is None
+
+    def _add(self, p, length):
+        self.nodes.append(p)
+        self.lead_length.append(length)
+        self.adj.append([])
+        return len(self.nodes) - 1
+
+    def _link(self, first):
+        """Join every node from first on to every node before it that it
+        sees, then label the pieces of the outside afresh."""
+        for j in range(first, len(self.nodes)):
+            for i in range(j):
+                if self._segment_free(self.nodes[i], self.nodes[j]):
+                    w = _dist(self.nodes[i], self.nodes[j])
+                    self.adj[i].append((j, w))
+                    self.adj[j].append((i, w))
+        n = len(self.nodes)
+        root = list(range(n))
+
+        def find(i):
+            while root[i] != i:
+                root[i] = root[root[i]]
+                i = root[i]
+            return i
+
+        for i in range(n):
+            for j, _ in self.adj[i]:
+                root[find(i)] = find(j)
+        self.comp = [find(i) for i in range(n)]
+        self.hole = [1.0 if any(_point_in_ring(p, r) for r in self._rings) else 0.0
+                     for p in self.nodes]
+        self._trees = {}
+        self._gaps = {}
+
+    def _lead(self, end, inner, fill):
+        """The node a lead from end reaches, or None where none can leave.
+        It runs on from inner through end, turned by the extend angle away
+        from the cell's other lines. Where that would enter the region it
+        goes straight, and where straight would too (a line near the top or
+        bottom of a round hole crosses it on a chord too short to get
+        clear), it takes the shortest of the turns by a multiple of
+        LEAD_STEP short of turning back that get clear: the first found of
+        equal ones, smaller turns first, away from the other lines before
+        toward them. Turns past a right angle are for a line ending near a
+        hole's sharp tip, whose only way out is up the hole. A cell of one
+        line counts +sweep as away."""
+        nrm, turn, clearance = self._nrm, self._turn, self._clearance
+        ux, uy = end[0] - inner[0], end[1] - inner[1]
+        L = _norm(ux, uy)
+        ux, uy = ux / L, uy / L
+        s = 1.0
+        if len(fill.lines) > 1:
+            y = end[0] * nrm[0] + end[1] * nrm[1]
+            y0 = fill.lines[0][0][0] * nrm[0] + fill.lines[0][0][1] * nrm[1]
+            y1 = fill.lines[-1][0][0] * nrm[0] + fill.lines[-1][0][1] * nrm[1]
+            s = -1.0 if abs(y - y0) <= abs(y - y1) else 1.0
+        ax, ay = s * nrm[0], s * nrm[1]
+        ways = []
+        if turn[1] != 0.0 and len(fill.lines) > 1:
+            ways.append((turn[0] * ux + turn[1] * ax, turn[0] * uy + turn[1] * ay))
+        ways.append((ux, uy))
+        for w in ways:
+            t = self._clear_along(end, w, clearance)
+            q = (end[0] + t * w[0], end[1] + t * w[1])
+            if not self._enters(end, q):
+                return self._add(q, t)
+        best = None
+        for c, sn in self._turns:
+            for w in ((c * ux + sn * ax, c * uy + sn * ay), (c * ux - sn * ax, c * uy - sn * ay)):
+                t = self._clear_along(end, w, clearance)
+                if best is not None and t >= best[0]:
+                    continue
+                q = (end[0] + t * w[0], end[1] + t * w[1])
+                if not self._enters(end, q):
+                    best = (t, q)
+        return None if best is None else self._add(best[1], best[0])
+
+    def _clear_along(self, p, w, r):
+        """The least t >= 0 at which p + t w (w a unit vector) is at least r
+        from every edge: each edge holds the ray within r over one interval
+        of t, its capsule being convex, so the first t outside all of them
+        is found by running through the intervals in order of their start."""
+        spans = []
+        for a, b in self._edges:
+            span = _capsule_span(p, w, a, b, r)
+            if span is not None and span[1] > 0.0:
+                spans.append(span)
+        spans.sort()
+        t = 0.0
+        for t0, t1 in spans:
+            if t0 > t:
+                break
+            if t1 > t:
+                t = t1
+        return t
+
+    def _enters(self, p, q):
+        """Whether the segment pq passes into the region, through it or
+        along nothing but its boundary: cut where it meets an edge, a piece
+        whose midpoint lies inside does."""
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        L = _norm(dx, dy)
+        if L <= self.tol:
+            return False
+        ts = _cut_params(p, q, self._edges, self.tol)
+        for t0, t1 in zip(ts, ts[1:]):
+            if (t1 - t0) * L <= self.tol:
+                continue
+            tm = 0.5 * (t0 + t1)
+            if self._inside((p[0] + tm * dx, p[1] + tm * dy)):
+                return True
+        return False
+
+    def _inside(self, p):
+        """In the region and off its boundary."""
+        for a, b in self._edges:
+            if _on_segment(p, a, b, self.tol):
+                return False
+        return sum(_point_in_ring(p, r) for r in self._rings) % 2 == 1
+
+    def _free(self, p):
+        """Outside the region and at least the clearance from it."""
+        for a, b in self._edges:
+            if _point_segment_distance(p, a, b) < self._clear:
+                return False
+        return sum(_point_in_ring(p, r) for r in self._rings) % 2 == 0
+
+    def _grid_edges(self, clearance):
+        """Bucket the edges in square cells of side h >= 2 * clearance, each
+        in every cell its bounding box meets, for _segment_free."""
+        xs = [p[0] for r in self._rings for p in r]
+        ys = [p[1] for r in self._rings for p in r]
+        self._x0, self._y0 = min(xs), min(ys)
+        self._h = max(2.0 * clearance, max(max(xs) - self._x0, max(ys) - self._y0) / 256.0)
+        self._cells = {}
+        for k, (c, d) in enumerate(self._edges):
+            i0, j0 = self._cell(min(c[0], d[0]), min(c[1], d[1]))
+            i1, j1 = self._cell(max(c[0], d[0]), max(c[1], d[1]))
+            for i in range(i0, i1 + 1):
+                for j in range(j0, j1 + 1):
+                    self._cells.setdefault((i, j), []).append(k)
+
+    def _cell(self, x, y):
+        return (int(math.floor((x - self._x0) / self._h)), int(math.floor((y - self._y0) / self._h)))
+
+    def _segment_free(self, a, b):
+        """Whether the segment ab keeps the clearance from every edge. Its
+        ends do, so it cannot cross into the region without coming nearer.
+
+        Only the edges in the cells round samples of ab are tested, which
+        are all that can come near: samples lie at most h/2 apart, so every
+        point of ab is within h/4 of one, and an edge point within the
+        clearance (at most h/2) of it is within 3h/4 of that sample, in
+        its cell or a neighbour. The answer is the same as testing every
+        edge; nearer edges are only met first."""
+        r = self._clear
+        n = int(_dist(a, b) / (0.5 * self._h)) + 1
+        seen = set()
+        for k in range(n + 1):
+            t = k / n
+            ci, cj = self._cell(a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+            for i in (ci - 1, ci, ci + 1):
+                for j in (cj - 1, cj, cj + 1):
+                    for e in self._cells.get((i, j), ()):
+                        if e in seen:
+                            continue
+                        seen.add(e)
+                        c, d = self._edges[e]
+                        if not _segments_apart(a, b, c, d, r):
+                            return False
+        return True
+
+    def _arc_nodes(self, clearance):
+        """Corners of the polygons about the region's convex corners, ring
+        by ring, vertex by vertex. The region lies left of a ring walked in
+        its own order when the ring's orientation and its nesting depth
+        agree: counter-clockwise at an even depth, clockwise at an odd one.
+        Each polygon's sides touch the circle of the clearance about the
+        corner, the first and last along the offsets of its two edges."""
+        out = []
+        for k, ring in enumerate(self._rings):
+            depth = sum(1 for j, other in enumerate(self._rings)
+                        if j != k and _point_in_ring(ring[0], other))
+            left = (polygon_area(ring) > 0.0) == (depth % 2 == 0)
+            n = len(ring)
+            for i in range(n):
+                p, v, q = ring[i - 1], ring[i], ring[(i + 1) % n]
+                e1 = (v[0] - p[0], v[1] - p[1])
+                e2 = (q[0] - v[0], q[1] - v[1])
+                cross = e1[0] * e2[1] - e1[1] * e2[0]
+                if cross == 0.0 or (cross > 0.0) != left:
+                    continue
+                L1, L2 = _norm(*e1), _norm(*e2)
+                if left:
+                    n1 = (e1[1] / L1, -e1[0] / L1)
+                    n2 = (e2[1] / L2, -e2[0] / L2)
+                else:
+                    n1 = (-e1[1] / L1, e1[0] / L1)
+                    n2 = (-e2[1] / L2, e2[0] / L2)
+                dot = n1[0] * n2[0] + n1[1] * n2[1]
+                tau = math.atan2(abs(cross) / (L1 * L2), dot)
+                m = max(1, int(math.ceil(tau / ARC_STEP - 1e-9)))
+                if m == 1:
+                    k1 = clearance / (1.0 + dot)
+                    out.append((v[0] + k1 * (n1[0] + n2[0]), v[1] + k1 * (n1[1] + n2[1])))
+                    continue
+                delta = tau / m
+                r = clearance / math.cos(0.5 * delta)
+                sense = 1.0 if cross > 0.0 else -1.0
+                for j in range(m):
+                    phi = sense * (j + 0.5) * delta
+                    c, s = math.cos(phi), math.sin(phi)
+                    out.append((v[0] + r * (c * n1[0] - s * n1[1]),
+                                v[1] + r * (s * n1[0] + c * n1[1])))
+        return out
+
+    def _tree(self, i):
+        """(dist, prev) from node i by Dijkstra; dist None where unreachable."""
+        found = self._trees.get(i)
+        if found is None:
+            n = len(self.nodes)
+            dist, prev = [None] * n, [-1] * n
+            dist[i] = 0.0
+            heap = [(0.0, i)]
+            while heap:
+                d, u = heapq.heappop(heap)
+                if d > dist[u]:
+                    continue
+                for v, w in self.adj[u]:
+                    nd = d + w
+                    if dist[v] is None or nd < dist[v]:
+                        dist[v], prev[v] = nd, u
+                        heapq.heappush(heap, (nd, v))
+            found = self._trees[i] = (dist, prev)
+        return found
+
+    def component(self, p):
+        """Which piece of the outside the end p opens onto, None if shut in."""
+        i = self._node.get(p)
+        return None if i is None else self.comp[i]
+
+    def costs(self, start, goals, hidden=None):
+        i = self._node.get(start)
+        out = []
+        for g in goals:
+            if _same(start, g, self.tol):
+                out.append((0.0, 0.0))
+                continue
+            j = self._node.get(g)
+            d = self._tree(i)[0][j] if i is not None and j is not None else None
+            if d is None:
+                out.append((self.blocked, _dist(start, g)))
+            else:
+                out.append((self.hole[i], self.lead_length[i] + d + self.lead_length[j]))
+        return out
+
+    def path(self, start, goal):
+        """The travel from start to goal: lead out, the way round, lead in.
+        Straight where the outside does not join them."""
+        i, j = self._node.get(start), self._node.get(goal)
+        if _same(start, goal, self.tol) or i is None or j is None or self._tree(i)[0][j] is None:
+            return [start, goal]
+        prev = self._tree(i)[1]
+        chain = []
+        while j != -1:
+            chain.append(self.nodes[j])
+            j = prev[j]
+        out = [start]
+        for p in chain[::-1] + [goal]:
+            if not _same(p, out[-1], self.tol):
+                out.append(p)
+        if len(out) == 1:
+            out.append(goal)
+        return out
+
+    def route(self, start, goals, hidden=None, paths=True, read=None):
+        return [(cost, self.path(start, g) if paths else None)
+                for g, cost in zip(goals, self.costs(start, goals))]
+
+    def shortcut(self, path, hidden=None):
+        return path
+
+    def visible(self, path, hidden=None):
+        return 0.0
+
+    def visible_parts(self, path, hidden=None):
+        return []
+
+
+def _capsule_span(p, w, a, b, r):
+    """(t0, t1): the t where p + t w (w a unit vector) is nearer than r to
+    the segment ab, or None. The union of the two end discs and the band
+    beside the segment, which is one interval because the capsule is convex."""
+    found = []
+    for c in (a, b):
+        fx, fy = p[0] - c[0], p[1] - c[1]
+        B = fx * w[0] + fy * w[1]
+        disc = B * B - (fx * fx + fy * fy - r * r)
+        if disc > 0.0:
+            s = math.sqrt(disc)
+            found.append((-B - s, -B + s))
+    ex, ey = b[0] - a[0], b[1] - a[1]
+    L = _norm(ex, ey)
+    if L > 0.0:
+        ux, uy = ex / L, ey / L
+        fx, fy = p[0] - a[0], p[1] - a[1]
+        lo, hi = -math.inf, math.inf
+        for v0, dv, vmin, vmax in ((fx * ux + fy * uy, w[0] * ux + w[1] * uy, 0.0, L),
+                                   (fy * ux - fx * uy, w[1] * ux - w[0] * uy, -r, r)):
+            if dv == 0.0:
+                if not vmin < v0 < vmax:
+                    lo, hi = 1.0, 0.0
+                    break
+            else:
+                t0, t1 = (vmin - v0) / dv, (vmax - v0) / dv
+                lo, hi = max(lo, min(t0, t1)), min(hi, max(t0, t1))
+        if lo < hi:
+            found.append((lo, hi))
+    if not found:
+        return None
+    return (min(f[0] for f in found), max(f[1] for f in found))
+
+
+def _point_segment_distance(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L2 = dx * dx + dy * dy
+    if L2 == 0.0:
+        return _dist(p, a)
+    t = min(max(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0.0), 1.0)
+    return _dist(p, (a[0] + t * dx, a[1] + t * dy))
+
+
+def _segments_apart(a, b, c, d, r):
+    """Whether segments ab and cd are at least r apart. Unless they cross,
+    the nearest pair of points has an end of one of them in it."""
+    o1 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    o2 = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])
+    o3 = (d[0] - c[0]) * (a[1] - c[1]) - (d[1] - c[1]) * (a[0] - c[0])
+    o4 = (d[0] - c[0]) * (b[1] - c[1]) - (d[1] - c[1]) * (b[0] - c[0])
+    if ((o1 > 0.0 and o2 < 0.0) or (o1 < 0.0 and o2 > 0.0)) and \
+            ((o3 > 0.0 and o4 < 0.0) or (o3 < 0.0 and o4 > 0.0)):
+        return False
+    return (_point_segment_distance(a, c, d) >= r and _point_segment_distance(b, c, d) >= r
+            and _point_segment_distance(c, a, b) >= r and _point_segment_distance(d, a, b) >= r)
+
+
+def _open_up(router, fills, todo, start):
+    """Split cells until every cell in todo can be reached from start:
+    (fills, todo, parts), fills extended by the parts, todo naming them in
+    place of the cells split, parts {index: (cell, first line, count)}.
+
+    Reachable pieces of the outside grow from start's through every walk
+    that enters on one and leaves on another. While a cell has no walk
+    entering on one, the first cell with ends on a reached piece and on
+    another, two lines or more, is split after its first line: both parts
+    have odd counts when it had an even one, so each crosses between its
+    sides. A cell with an odd count crosses already, so the cells split
+    are ones that could not."""
+    parts = {}
+    origin = {}
+    while True:
+        reach = _reach(router, fills, todo, router.component(start))
+        if all(any(router.component(w[0]) in reach for w in fills[c].walks) for c in todo):
+            break
+        found = None
+        for c in todo:
+            if len(fills[c].lines) < 2:
+                continue
+            sides = [router.component(w[0]) for w in fills[c].walks]
+            if None in sides:
+                continue
+            if any(p in reach for p in sides) and any(p not in reach for p in sides):
+                found = c
+                break
+        if found is None:
+            break
+        cell, first = origin.get(found, (found, 0))
+        a, b = _split_fill(fills[found], 1)
+        for part, offset in ((a, 0), (b, 1)):
+            fills.append(part)
+            parts[len(fills) - 1] = (cell, first + offset, len(part.lines))
+            origin[len(fills) - 1] = (cell, first + offset)
+        parts.pop(found, None)
+        todo = [c for c in todo if c != found] + [len(fills) - 2, len(fills) - 1]
+        router.add_fills([a, b])
+        router.blocked = float(len(fills) + 1)
+    return fills, todo, parts
+
+
+def _unreachable(router, fills, todo, start):
+    """The first cell in todo no walk of which enters on a piece of the
+    outside reachable from start, or None."""
+    reach = _reach(router, fills, todo, router.component(start))
+    for c in todo:
+        if not any(router.component(w[0]) in reach for w in fills[c].walks):
+            return c
+    return None
+
+
+def _plans(dec, fills, todo, clearance, extend_angle, start, tol):
+    """Whether plan_outside succeeds at this clearance, judged by its seed
+    walked the best way: the search starts there and keeps only what costs
+    less, and any order with a blocked travel costs more than any without.
+    So True means it plans; False may be wrong only where the search would
+    have found a way the seed missed."""
+    router = _OutsideRouter(dec, fills, todo, clearance, extend_angle, start, tol)
+    more, rest, _ = _open_up(router, list(fills), todo, start)
+    if _unreachable(router, more, rest, start) is not None:
+        return False
+    cost, _ = _walks_for(router, more, _seed_outside(router, more, rest, start), start)
+    return cost is not None and cost[0] < router.blocked
+
+
+def _workable_clearance(dec, fills, todo, clearance, extend_angle, start, tol, rounds=10,
+                        tries=10):
+    """A clearance below `clearance`, to three significant figures, at
+    which _plans holds, or 0 if none was found. Halves the interval `rounds`
+    times, as if a smaller clearance never hurt; then the value shown is
+    itself tried, rounded down, and lowered a step at a time if it fails,
+    since a rounded value is not one the halving tried. Fen's shape showed
+    why the test is a whole plan: every cell could be reached at 3.09, but
+    from 3.07 on no order avoided a blocked travel."""
+    lo, hi = 0.0, clearance
+    for _ in range(rounds):
+        mid = 0.5 * (lo + hi)
+        if _plans(dec, fills, todo, mid, extend_angle, start, tol):
+            lo = mid
+        else:
+            hi = mid
+    if lo == 0.0:
+        return 0.0
+    q = 10.0 ** (math.floor(math.log10(lo)) - 2)
+    x = math.floor(lo / q) * q
+    for _ in range(tries):
+        if x <= 0.0:
+            break
+        if _plans(dec, fills, todo, x, extend_angle, start, tol):
+            return x
+        x -= q
+    return 0.0
+
+
+def _first_blocked(router, fills, cells, walks, start):
+    """(exit, entry) of the first travel of the order the outside does not
+    join, or None."""
+    pos = start
+    for c, d in zip(cells, walks):
+        walk = fills[c].walks[d]
+        if router.costs(pos, [walk[0]])[0][0] >= router.blocked:
+            return pos, walk[0]
+        pos = walk[-1]
+    return None
+
+
+def _middle(fill):
+    """A point in the cell: the middle of its middle line."""
+    return _mid(*fill.lines[len(fill.lines) // 2])
+
+
+def _hint(limit):
+    if limit > 0.0:
+        return "; a clearance of %.6g works" % limit
+    return "; no smaller clearance was found that works"
+
+
+def _unreachable_message(at, limit):
+    return "%s: the cell at (%.2f, %.2f) has no way in that keeps the clearance%s" % (
+        _OUTSIDE_FAILED, at[0], at[1], _hint(limit))
+
+
+def _blocked_message(a, b, limit):
+    return "%s: none joins (%.2f, %.2f) to (%.2f, %.2f)%s" % (
+        _OUTSIDE_FAILED, a[0], a[1], b[0], b[1], _hint(limit))
+
+
+def _reach(router, fills, todo, here):
+    """The pieces of the outside reachable from piece here through walks
+    of the cells in todo."""
+    reach = {here}
+    grown = True
+    while grown:
+        grown = False
+        for c in todo:
+            for walk in fills[c].walks:
+                if router.component(walk[0]) in reach:
+                    out = router.component(walk[-1])
+                    if out is not None and out not in reach:
+                        reach.add(out)
+                        grown = True
+    return reach
+
+
+def _split_fill(fill, k):
+    """The fill's lines before k and from k on, as two fills cut from its
+    walks: the forward and mirrored walks cut after line k - 1 and before
+    line k. The second part's forward walk is whichever cut piece starts
+    at line k's left end."""
+    left_prev, right_prev = fill.lines[k - 1]
+    left, right = fill.lines[k]
+    heads, tails = [], []
+    for walk in (fill.walks[FORWARD], fill.walks[MIRRORED]):
+        end = max(walk.index(left_prev), walk.index(right_prev))
+        begin = min(walk.index(left), walk.index(right))
+        heads.append(walk[:end + 1])
+        tails.append(walk[begin:])
+    if tails[0][0] != left:
+        tails.reverse()
+    return (Fill(fill.cell, heads[0], heads[1], fill.lines[:k]),
+            Fill(fill.cell, tails[0], tails[1], fill.lines[k:]))
+
+
+def _seed_outside(router, fills, todo, start):
+    """A first order for plan_outside, every travel outside where it can be.
+
+    Greedy from start, as plan's seed, but a walk is taken only if every
+    remaining cell can still be reached from where it leaves, through the
+    remaining walks and the pieces of the outside they join: Fleury's rule
+    for an Euler trail, with the pieces of the outside as vertices and the
+    cells as edges. The plain greedy strands a cell between two holes once
+    it has left both. Where no walk keeps everything reachable, the
+    cheapest goes; where none can be reached at all, the cheapest blocked
+    one, for the search to get rid of."""
+    remaining = set(todo)
+    cells = []
+    pos = start
+    while remaining:
+        cands = [(c, d) for c in sorted(remaining) for d in range(4)]
+        steps = router.costs(pos, [fills[c].walks[d][0] for c, d in cands])
+        ranked = sorted(range(len(cands)), key=lambda k: (steps[k], k))
+        pick = None
+        for k in ranked:
+            if steps[k][0] >= router.blocked:
+                break
+            c, d = cands[k]
+            if _all_reachable(router, fills, remaining - {c}, fills[c].walks[d][-1]):
+                pick = k
+                break
+        if pick is None:
+            pick = ranked[0]
+        c, d = cands[pick]
+        cells.append(c)
+        remaining.discard(c)
+        pos = fills[c].walks[d][-1]
+    return cells
+
+
+def _all_reachable(router, fills, rest, exit_):
+    """Whether every cell in rest can be entered, from the piece of the
+    outside exit_ opens onto, through walks of cells in rest."""
+    if not rest:
+        return True
+    here = router.component(exit_)
+    if here is None:
+        return False
+    reach = {here}
+    grown = True
+    while grown:
+        grown = False
+        for c in sorted(rest):
+            for walk in fills[c].walks:
+                if router.component(walk[0]) in reach:
+                    out = router.component(walk[-1])
+                    if out is not None and out not in reach:
+                        reach.add(out)
+                        grown = True
+    return all(any(router.component(w[0]) in reach for w in fills[c].walks) for c in rest)
+
+
+def _assemble_outside(router, fills, cells, walks, start):
+    order, pieces = [], []
+    pos = start
+    for c, d in zip(cells, walks):
+        walk = fills[c].walks[d]
+        if pos is not None:
+            path = router.path(pos, walk[0])
+            if not _same(path[0], path[-1], router.tol):
+                pieces.append(Piece(TRAVEL, path))
         order.append((c, d))
         pieces.append(Piece(FILL, list(walk), cell=c, direction=d))
         pos = walk[-1]

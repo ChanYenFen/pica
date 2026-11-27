@@ -22,7 +22,7 @@ public sealed class BuildWaypointsComponent : GH_Component
                "Travel moves between consecutive curves: the end of each and the start of the next, " +
                "one branch per move. No smoothing -- Build Turn Waypoints fillets the same moves. " +
                "The curves are used in the order and direction given.",
-               "Pica", "Travel")
+               "Pica", "Path")
     {
     }
 

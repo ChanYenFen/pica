@@ -22,6 +22,7 @@ internal static class Icons
 
     public static readonly Bitmap HatchRegion         = Load("hatch_region.png");
     public static readonly Bitmap PlanCoverage        = Load("plan_coverage.png");
+    public static readonly Bitmap PlanCoverageOutside = Load("plan_coverage_outside.png");
     public static readonly Bitmap ResampleOnLattice   = Load("resample_on_lattice.png");
 
     private static Bitmap Load(string file)

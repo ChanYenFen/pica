@@ -148,6 +148,23 @@ internal static unsafe class NativeMethods
         double  tol,
         IntPtr* outHandle);
 
+    [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "coverage_plan_outside",
+               CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern int CoveragePlanOutside(
+        double* ringXy,
+        int*    ringCounts,
+        int     numRings,
+        double  spacing,
+        double  angle,
+        double  phase,
+        int     link,             // 0 zig-zag, 1 one-way; 2 is refused
+        double  clearance,        // > 0
+        double  extendAngle,      // radians, |angle| < pi/2
+        double* start,            // x,y, not null
+        int     kicks,
+        double  tol,
+        IntPtr* outHandle);
+
     [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "coverage_result_size",
                CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     internal static extern int CoverageResultSize(IntPtr handle, int field);

@@ -24,8 +24,13 @@ extern "C" {
 // 6: the coverage exports' link accepts ONE_WAY_SEAMS (2). The signatures
 //    did not change; a version-5 binary would refuse 2 with its link error.
 // 7: resample_on_lattice added.
+// 8: coverage_plan's result gained the visible parts of each travel
+//    (fields 11-13). No signature changed; a version-7 binary has no such
+//    fields, and a wrapper reading them must not load it.
+// 9: coverage_plan_outside added; its result adds field 14, the parts of
+//    the cells it split.
 DLL_EXPORT int pica_abi_version() {
-    return 7;
+    return 9;
 }
 
 } // extern "C"

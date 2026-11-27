@@ -21,6 +21,14 @@ So each row's points shift by step / stagger from the row below and repeat
 every `stagger` rows. The lattice is anchored to the origin, not to the
 shape, so two regions sharing spacing, angle and phase line up.
 
+A row's lattice point closer than `min_step` to an end of the row is moved
+along it to `min_step` from that end, rather than dropped: the row still
+reaches its ends, no step on it is longer than `step`, and the step beside
+each end is `min_step` wherever the lattice falls close to it: with step 4
+and `min_step` 0.4, the last 4.1 of a row is 3.7 and 0.4, not 4 and 0.1.
+A point that cannot be `min_step` from both ends goes; an end left out by
+`skip_row_ends` moves nothing.
+
 Last, a point closer than `min_step` to the one kept before it is dropped:
 the path then runs straight from that one to the next. The first and the
 last point always stay.
@@ -55,8 +63,9 @@ def resample_on_lattice(runs, spacing, step, angle=0.0, phase=0.0, stagger=4.0,
     free_step: the longest step along a free run. None means step.
     skip_row_ends: leave out a row's last point where the run goes on: the
         path goes from the row's last lattice point straight on.
-    min_step: the shortest step kept. None means spacing: it drops a
-        half-spacing climb and keeps a full one. 0 keeps every point.
+    min_step: the shortest step kept, and how far from a row's end its
+        nearest lattice point stands at least. None means spacing: it drops
+        a half-spacing climb and keeps a full one. 0 keeps every point.
     """
     if spacing <= 0.0:
         raise ValueError("spacing must be greater than 0")
@@ -89,7 +98,7 @@ def resample_on_lattice(runs, spacing, step, angle=0.0, phase=0.0, stagger=4.0,
             out.extend(_along(local, free_step))
             out.append(local[-1])
         else:
-            out.extend(_lattice_run(local, spacing, step, phase, stagger, skip_row_ends, tol))
+            out.extend(_lattice_run(local, spacing, step, phase, stagger, skip_row_ends, min_step, tol))
 
     if not out:
         return []
@@ -106,23 +115,54 @@ def _drop_repeats(pts, tol):
     return out
 
 
-def _lattice_run(local, spacing, step, phase, stagger, skip_row_ends, tol):
+def _lattice_run(local, spacing, step, phase, stagger, skip_row_ends, min_step, tol):
     """Points after local[0] along one lattice run."""
     out = []
     last = len(local) - 2
+    a_kept = True  # local[0]: the caller has put it out
     for i, (a, b) in enumerate(zip(local, local[1:])):
         dx, dy = abs(b[0] - a[0]), abs(b[1] - a[1])
         if dy <= tol:
-            out.extend(_on_lattice(a, b, b[1], spacing, step, phase, stagger, tol))
-            if not (skip_row_ends and i < last):
+            b_kept = not (skip_row_ends and i < last)
+            row = _on_lattice(a, b, b[1], spacing, step, phase, stagger, tol)
+            out.extend(_clear_of_ends(row, a, b, a_kept, b_kept, min_step, tol))
+            if b_kept:
                 out.append(b)
+            a_kept = b_kept
         elif dy <= spacing + tol and dx > dy:
             out.extend(_on_lattice(a, b, b[1], spacing, step, phase, stagger, tol))
             out.append(b)
+            a_kept = True
         else:
             out.extend(_even(a, b, step))
             out.append(b)
+            a_kept = True
     return out
+
+
+def _clear_of_ends(row, a, b, from_a, to_b, min_step, tol):
+    """A row's lattice points from a to b, the first and the last moved
+    along the row to min_step from a and from b where they stand closer.
+    Only from an end that is a point of the path (from_a, to_b). A point
+    that still stands closer than min_step to one of them is dropped: the
+    row is too short for it."""
+    if not row or min_step <= tol:
+        return row
+    row = list(row)
+    sgn = 1.0 if b[0] > a[0] else -1.0
+    if from_a and abs(row[0][0] - a[0]) < min_step - tol:
+        row[0] = _at_x(a, b, a[0] + sgn * min_step)
+    if to_b and abs(b[0] - row[-1][0]) < min_step - tol:
+        row[-1] = _at_x(a, b, b[0] - sgn * min_step)
+    return [p for p in row
+            if (not from_a or abs(p[0] - a[0]) >= min_step - tol)
+            and (not to_b or abs(b[0] - p[0]) >= min_step - tol)]
+
+
+def _at_x(a, b, x):
+    """The point of segment ab at x, as _on_lattice computes it."""
+    t = (x - a[0]) / (b[0] - a[0])
+    return (x, a[1] + t * (b[1] - a[1]))
 
 
 def _on_lattice(a, b, y_row, spacing, step, phase, stagger, tol):

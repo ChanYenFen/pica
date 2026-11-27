@@ -97,23 +97,58 @@ void even(const Pt& a, const Pt& b, double step, std::vector<Pt>& out) {
         out.push_back({a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n});
 }
 
+// The point of segment ab at x, as on_lattice computes it: _at_x.
+Pt at_x(const Pt& a, const Pt& b, double x) {
+    double t = (x - a.x) / (b.x - a.x);
+    return {x, a.y + t * (b.y - a.y)};
+}
+
+// _clear_of_ends: a row's first and last lattice points moved to min_step
+// from its ends where they stand closer, from an end that is a point of the
+// path only; a point still too close to one of them dropped.
+void clear_of_ends(std::vector<Pt>& row, const Pt& a, const Pt& b, bool from_a, bool to_b,
+                   double min_step, double tol) {
+    if (row.empty() || min_step <= tol)
+        return;
+    double sgn = b.x > a.x ? 1.0 : -1.0;
+    if (from_a && std::fabs(row.front().x - a.x) < min_step - tol)
+        row.front() = at_x(a, b, a.x + sgn * min_step);
+    if (to_b && std::fabs(b.x - row.back().x) < min_step - tol)
+        row.back() = at_x(a, b, b.x - sgn * min_step);
+    std::vector<Pt> kept;
+    for (const Pt& p : row)
+        if ((!from_a || std::fabs(p.x - a.x) >= min_step - tol) &&
+            (!to_b || std::fabs(b.x - p.x) >= min_step - tol))
+            kept.push_back(p);
+    row.swap(kept);
+}
+
 void lattice_run(const std::vector<Pt>& local, double spacing, double step, double phase, double stagger,
-                 bool skip_row_ends, double tol, std::vector<Pt>& out) {
+                 bool skip_row_ends, double min_step, double tol, std::vector<Pt>& out) {
     long last = (long)local.size() - 2;
+    bool a_kept = true;  // local[0]: the caller has put it out
+    std::vector<Pt> row;
     for (size_t i = 0; i + 1 < local.size(); ++i) {
         const Pt& a = local[i];
         const Pt& b = local[i + 1];
         double dx = std::fabs(b.x - a.x), dy = std::fabs(b.y - a.y);
         if (dy <= tol) {
-            on_lattice(a, b, b.y, spacing, step, phase, stagger, tol, out);
-            if (!(skip_row_ends && (long)i < last))
+            bool b_kept = !(skip_row_ends && (long)i < last);
+            row.clear();
+            on_lattice(a, b, b.y, spacing, step, phase, stagger, tol, row);
+            clear_of_ends(row, a, b, a_kept, b_kept, min_step, tol);
+            out.insert(out.end(), row.begin(), row.end());
+            if (b_kept)
                 out.push_back(b);
+            a_kept = b_kept;
         } else if (dy <= spacing + tol && dx > dy) {
             on_lattice(a, b, b.y, spacing, step, phase, stagger, tol, out);
             out.push_back(b);
+            a_kept = true;
         } else {
             even(a, b, step, out);
             out.push_back(b);
+            a_kept = true;
         }
     }
 }
@@ -216,7 +251,7 @@ DLL_EXPORT int resample_on_lattice(const double* xy, const int* run_counts, cons
                 along(local, free_step, out);
                 out.push_back(local.back());
             } else {
-                lattice_run(local, spacing, step, phase, stagger, skip_row_ends != 0, tol, out);
+                lattice_run(local, spacing, step, phase, stagger, skip_row_ends != 0, min_step, tol, out);
             }
         }
         if (!out.empty())

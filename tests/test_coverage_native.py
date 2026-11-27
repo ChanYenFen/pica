@@ -115,6 +115,9 @@ def test_plan_matches_python(name, angle, link):
             assert a.kind == b.kind
             _same_points(a.points, b.points)
             assert a.visible == pytest.approx(b.visible, abs=1e-9)
+            assert len(a.visible_parts) == len(b.visible_parts)
+            for pa, pb in zip(a.visible_parts, b.visible_parts):
+                _same_points(pa, pb)
 
 
 @pytest.mark.parametrize("name", ["comb", "holes3", "sawtooth"])
@@ -152,6 +155,50 @@ def test_native_plan_refuses_negative_kicks():
         plan_coverage_native([SQUARE], 1.0, kicks=-1)
 
 
+def _toothed_band(m):
+    """A 2m+1 by 2 band with m teeth below and m above, staggered."""
+    bot = [(0.0, 0.0)]
+    for i in range(m):
+        bot += [(2.0 * i + 1, 0.0), (2.0 * i + 1, -1.5), (2.0 * i + 2, -1.5), (2.0 * i + 2, 0.0)]
+    bot += [(2.0 * m + 1, 0.0)]
+    top = [(2.0 * m + 1, 2.0)]
+    for i in range(m - 1, -1, -1):
+        top += [(2.0 * i + 1.5, 2.0), (2.0 * i + 1.5, 3.5), (2.0 * i + 0.5, 3.5), (2.0 * i + 0.5, 2.0)]
+    top += [(0.0, 2.0)]
+    return [bot + top]
+
+
+def test_visible_parts_match_python_where_travel_shows():
+    """The plans above show nothing, so their parts are empty. Here some
+    travel shows (a toothed band across the teeth: 17 cells), and Python's
+    router costs the native plan's own travels."""
+    from pica_core.coverage_path import FILL
+    rings = _toothed_band(4)
+    _, _, got = plan_coverage_native(rings, 0.45, angle=1.1, phase=0.1, link=ZIGZAG)
+    assert got.visible_length > 0.0
+    dec = decompose(rings, angle=1.1)
+    fills = fill_cells(dec, 0.45, phase=0.1, link=ZIGZAG)
+    router = _Router(dec, fills, 1e-9)
+    left = set(c for c, _ in got.order)
+    for piece in got.pieces:
+        if piece.kind == FILL:
+            left.discard(piece.cell)
+            continue
+        hidden = frozenset(left)
+        want = router.visible_parts(piece.points, hidden)
+        assert len(piece.visible_parts) == len(want)
+        for a, b in zip(piece.visible_parts, want):
+            _same_points(a, b)
+        total = sum(math.dist(p, q) for part in piece.visible_parts for p, q in zip(part, part[1:]))
+        assert total == pytest.approx(piece.visible, abs=1e-9)
+
+
+def test_native_plan_refuses_two_pieces():
+    far = [(x + 20.0, y) for x, y in COMB]
+    with pytest.raises(ValueError, match="another piece"):
+        plan_coverage_native([COMB, far], 0.3, phase=0.1)
+
+
 def _inside(ring, p):
     from pica_core.coverage_path import _in_closed_polygon
     return _in_closed_polygon(p, ring, 1e-9)
@@ -180,3 +227,107 @@ def test_no_step_of_no_length(name, angle, link):
             assert len(piece.points) >= 2
             assert _shortest_step(piece.points) > 1e-9, (piece.kind, piece.points)
         assert _shortest_step(p.path) > 1e-9
+
+
+# --- the plan outside ----------------------------------------------------------
+
+from pica_core.coverage_path import plan_outside
+from pica_core.geometry_utils import plan_coverage_outside_native
+import test_coverage_outside as outside
+
+
+def _outside_both(rings, spacing, phase, clearance, angle=0.0, link=ZIGZAG, extend=0.0,
+                  start=outside.START, kicks=0):
+    """Python's plan and the port's for the same input, or the message both
+    raise: they must agree on which."""
+    try:
+        dec = decompose(rings, angle=angle)
+        fills = fill_cells(dec, spacing, phase=phase, link=link, grid_only=True)
+        ref = plan_outside(dec, fills, clearance, extend_angle=extend, start=start, kicks=kicks)
+    except ValueError as e:
+        with pytest.raises(ValueError) as got:
+            plan_coverage_outside_native(rings, spacing, clearance, angle=angle, phase=phase,
+                                         link=link, extend_angle=extend, start=start, kicks=kicks)
+        assert str(got.value) == str(e)
+        return None
+    _, nfills, got = plan_coverage_outside_native(rings, spacing, clearance, angle=angle,
+                                                  phase=phase, link=link, extend_angle=extend,
+                                                  start=start, kicks=kicks)
+    assert len(nfills) == len(fills)
+    assert got.order == ref.order
+    assert got.parts == ref.parts
+    assert len(got.pieces) == len(ref.pieces)
+    for a, b in zip(got.pieces, ref.pieces):
+        assert a.kind == b.kind
+        _same_points(a.points, b.points)
+    return dec, fills, got
+
+
+@pytest.mark.parametrize("extend", [0.0, math.radians(30.0)], ids=["straight", "turned"])
+@pytest.mark.parametrize("angle", [0.0, 0.5])
+@pytest.mark.parametrize("name", sorted(outside.SHAPES))
+def test_plan_outside_matches_python(name, angle, extend):
+    """Same order, same parts, same pieces, leads and the way round
+    included: the port replays the reference step for step."""
+    rings, spacing, phase = outside.SHAPES[name]
+    found = _outside_both(rings, spacing, phase, outside.CL, angle=angle, extend=extend)
+    assert found is not None
+    dec, fills, got = found
+    outside._check(rings, dec, fills, got, outside.CL, outside.START, extend)
+
+
+@pytest.mark.parametrize("name", ["comb", "holes3", "round-holes"])
+def test_plan_outside_matches_python_one_way(name):
+    rings, spacing, phase = outside.SHAPES[name]
+    _outside_both(rings, spacing, phase, outside.CL, angle=0.5, link=ONE_WAY,
+                  extend=math.radians(30.0))
+
+
+@pytest.mark.parametrize("rings,spacing,phase,clearance,parts", [
+    (outside.ISLAND, 0.5, 0.25, 0.4, 2),
+    (outside.TWIN, 0.5, 0.25, outside.CL, 2),
+    (outside.ISLAND, 0.4, 0.2, 0.4, 0),
+], ids=["island-split", "twin-split", "island-odd"])
+def test_plan_outside_splits_as_python_does(rings, spacing, phase, clearance, parts):
+    dec, fills, got = _outside_both(rings, spacing, phase, clearance)
+    assert len(got.parts) == parts
+
+
+@pytest.mark.parametrize("clearance", [1.0, 3.0])
+def test_plan_outside_matches_python_at_sharp_tips(clearance):
+    _outside_both(outside.TEARDROPS, 2.5, 0.2, clearance)
+
+
+@pytest.mark.parametrize("name", ["comb", "holes3", "round-holes"])
+def test_plan_outside_kicks_match_python(name):
+    rings, spacing, phase = outside.SHAPES[name]
+    _outside_both(rings, spacing, phase, outside.CL, angle=0.5, kicks=5)
+
+
+@pytest.mark.parametrize("kwargs,message", [
+    (dict(clearance=0.0), "clearance must be greater than 0"),
+    (dict(extend=0.5 * math.pi), "extend_angle"),
+    (dict(kicks=-1), "kicks cannot be negative"),
+    (dict(start=(2.0, 0.5)), "start must lie outside the region"),
+    (dict(start=(2.0, 2.0)), "start must lie outside the region"),
+    (dict(start=(-0.1, 2.0)), "start must lie outside the region"),
+    (dict(link=ONE_WAY_SEAMS), "grid_only refuses"),
+    (dict(clearance=1.2, phase=0.1, spacing=0.4), "none joins"),
+    (dict(rings=outside.TWIN, clearance=1.2), "the cell at .* works"),
+], ids=["clearance", "extend", "kicks", "start-inside", "start-in-hole", "start-near", "seams",
+        "shut", "unreachable"])
+def test_native_plan_outside_refuses_what_python_refuses(kwargs, message):
+    args = dict(rings=[SQUARE, HOLE], spacing=0.5, phase=0.25, clearance=outside.CL)
+    args.update(kwargs)
+    assert _outside_both(**args) is None
+    with pytest.raises(ValueError, match=message):
+        plan_coverage_outside_native(args["rings"], args["spacing"], args["clearance"],
+                                     phase=args["phase"], link=args.get("link", ZIGZAG),
+                                     extend_angle=args.get("extend", 0.0),
+                                     start=args.get("start", outside.START),
+                                     kicks=args.get("kicks", 0))
+
+
+def test_native_plan_outside_needs_a_start():
+    with pytest.raises(ValueError, match="start must be a point"):
+        plan_coverage_outside_native([SQUARE], 0.5, outside.CL, start=None)

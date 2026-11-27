@@ -63,6 +63,7 @@ Two callers, developed and released on different schedules:
 | `point_in_curves` | the same against several closed polylines, and which one: the first in input order to contain the point, or -1. Split from the singular the way Grasshopper splits Point In Curve from Point In Curves (**2D only**, as above) | ✅ |
 | `coverage_hatch_region` | cuts a closed region (outer ring plus holes) into monotone cells and lays parallel fill lines across each, linked zig-zag or one-way into one polyline per cell, walkable four ways (**2D only**) | ✅ |
 | `coverage_plan` | one continuous path over the region, no trims: orders the cells, picks each one's walk, and joins them with travels hidden under cells still to come. C++ port of `coverage_path.py`, which stays the reference the tests compare it with (**2D only**) | ✅ |
+| `coverage_plan_outside` | the same with every travel outside the region and at least a clearance from it, each leaving a fill straight on along its last line; every line on the grid. Splits a cell in two only where the path could not otherwise reach it (**2D only**) | ✅ |
 | `resample_on_lattice` | resamples a path, given as runs, onto a staggered lattice: rows take the lattice's points, joins between rows its columns, free runs (travels) are split evenly by length, and steps under `min_step` are dropped. C++ port of `resample_on_lattice.py` (**2D only**) | ✅ |
 
 ## Layout
@@ -78,6 +79,7 @@ src/
 │   │   ├── shatter_at_crossings.cpp    # contact predicates + broad phase + shatter_at_crossings
 │   │   ├── point_in_curve.cpp          # point-in-polygon against closed 2D polylines: both exports, one core
 │   │   ├── coverage_path.cpp           # C++ port of coverage_path.py: hatch_region and plan, results by handle
+│   │   ├── coverage_path/              # its parts, one stage each, included by coverage_path.cpp alone
 │   │   ├── resample_on_lattice.cpp     # C++ port of resample_on_lattice.py
 │   │   ├── abi_version.cpp             # pica_abi_version(): the number both wrappers check at load time
 │   │   ├── nearest_unused.hpp          # greedy's nearest-unplaced-point search, shared by both sorts

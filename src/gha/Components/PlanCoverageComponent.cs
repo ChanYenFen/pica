@@ -21,6 +21,7 @@ public sealed class PlanCoverageComponent : GH_Component, IGH_VariableParameterC
     private static readonly Guid Id = new("5d1fb514-ae25-4c61-854f-65f643243b35");
 
     private const double NoDocumentTolerance = 0.001;
+    private const int Travel = 1;  // a piece's kind: 0 fill, 1 travel
     private const string KicksName = "Kicks", ChordName = "Chord Tolerance";
 
     // Hidden until added with ⊕, in this order after the seven always shown.
@@ -35,7 +36,7 @@ public sealed class PlanCoverageComponent : GH_Component, IGH_VariableParameterC
         : base("Plan Coverage", "Cover",
                "One continuous path over a closed region: cells in order, each walked one of four " +
                "ways, joined by travels kept under cells still to come wherever possible.",
-               "Pica", "Travel")
+               "Pica", "Path")
     {
     }
 
@@ -67,18 +68,15 @@ public sealed class PlanCoverageComponent : GH_Component, IGH_VariableParameterC
     protected override void RegisterOutputParams(GH_OutputParamManager p)
     {
         p.AddCurveParameter("Path", "P", "The whole path, one polyline.", GH_ParamAccess.item);
-        p.AddCurveParameter("Pieces", "Pc", "The path cut into fills and travels, in order.", GH_ParamAccess.list);
-        p.AddIntegerParameter("Kinds", "K", "One per piece: 0 fill, 1 travel.", GH_ParamAccess.list);
-        p.AddIntegerParameter("Order", "O", "Cell indices in the order filled.", GH_ParamAccess.list);
-        p.AddIntegerParameter("Directions", "D",
-            "One per cell in order: 0 forward, 1 reverse, 2 mirrored, 3 mirrored reverse.", GH_ParamAccess.list);
-        p.AddNumberParameter("Visible", "V",
-            "Travel length over cells already filled, which nothing later covers. 0 when every travel is hidden.",
-            GH_ParamAccess.item);
-        p.AddNumberParameter("Travel Length", "T", "Total travel length.", GH_ParamAccess.item);
-        p.AddPlaneParameter("Frame", "Fr",
-            "The plane turned to the lines, its origin on the line grid: feed it to Resample On Lattice.",
-            GH_ParamAccess.item);
+        p.AddCurveParameter("Fills", "F", "Each cell's fill, in the order filled.", GH_ParamAccess.list);
+        p.AddCurveParameter("Travels", "T",
+            "One per fill: travel k leads into fill k. Null where there is none: before the first fill " +
+            "when Start is unconnected, or where a fill begins where the last one ended.", GH_ParamAccess.list);
+        p.AddCurveParameter("Visible", "V",
+            "The stretches of travel over cells already filled, which nothing later covers. Empty when " +
+            "every travel is hidden.", GH_ParamAccess.list);
+        p.AddGenericParameter("Coverage", "Cv",
+            "The path with the line grid it lies on: feed it to Resample On Lattice.", GH_ParamAccess.item);
     }
 
     bool IGH_VariableParameterComponent.CanInsertParameter(GH_ParameterSide side, int index) => Extra.CanInsert(this, side, index);
@@ -157,40 +155,47 @@ public sealed class PlanCoverageComponent : GH_Component, IGH_VariableParameterC
 
         Point3d At(Point2d q) => plane.PointAt(q.X, q.Y);
 
+        PolylineCurve? Curve(Point2d[] pts) => pts.Length > 1 ? new PolylineCurve(pts.Select(At)) : null;
+
         // The pieces end to end, as coverage_path.Plan.path: a piece starts where the last
         // ended, and that point is not repeated.
         var path = new List<Point2d>();
-        var pieces = new List<Curve?>();
-        var kinds = new List<int>();
-        double visible = 0.0, travel = 0.0;
+        var fills = new List<Curve?>();
+        var travels = new List<Curve?>();
+        var shown = new List<Curve?>();
+        var runs = new List<(Point2d[] points, bool travel)>();
+        Curve? into = null;  // the travel into the next fill, if any
+        double visible = 0.0;
         foreach (CoverageCore.Piece piece in plan.Pieces)
         {
             Point2d[] pts = piece.Points;
-            pieces.Add(pts.Length > 1 ? new PolylineCurve(pts.Select(At)) : null);
-            kinds.Add(piece.Kind);
             int from = path.Count > 0 && pts.Length > 0 && path[path.Count - 1].DistanceTo(pts[0]) <= 1e-9 ? 1 : 0;
             for (int k = from; k < pts.Length; k++)
                 path.Add(pts[k]);
-            if (piece.Kind == 1)
+            runs.Add((pts, piece.Kind == Travel));
+            if (piece.Kind == Travel)
             {
+                into = Curve(pts);
                 visible += piece.Visible;
-                for (int k = 1; k < piece.Points.Length; k++)
-                    travel += piece.Points[k - 1].DistanceTo(piece.Points[k]);
+                shown.AddRange(piece.VisibleParts.Select(Curve));
+            }
+            else
+            {
+                fills.Add(Curve(pts));
+                travels.Add(into);
+                into = null;
             }
         }
 
         if (visible > 0.0)
             AddRuntimeMessage(GH_RuntimeMessageLevel.Remark,
-                $"{visible:G4} of the travel lies over cells already filled.");
+                $"{visible:G4} of the travel lies over cells already filled: see Visible.");
 
         da.SetData(0, path.Count > 1 ? new PolylineCurve(path.Select(At)) : null);
-        da.SetDataList(1, pieces);
-        da.SetDataList(2, kinds);
-        da.SetDataList(3, plan.Order.Select(o => o.cell));
-        da.SetDataList(4, plan.Order.Select(o => o.walk));
-        da.SetData(5, visible);
-        da.SetData(6, travel);
-        da.SetData(7, OptionalInputs.Frame(plane, RhinoMath.ToRadians(angle), phase));
+        da.SetDataList(1, fills);
+        da.SetDataList(2, travels);
+        da.SetDataList(3, shown);
+        da.SetData(4, new CoverageGoo(new Coverage(plane, spacing, RhinoMath.ToRadians(angle), phase, runs)));
     }
 
     internal static string BadRings(List<(int index, string why)> rejected)

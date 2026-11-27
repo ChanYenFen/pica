@@ -702,22 +702,93 @@ their own sections above, under *Verified*.
   row because the bridge used to be under 0.1%; that reason expired with the
   pair loop. Add the row before optimising either side.
 
-- **Coverage path, as of 2026-11-24.**
+- **Coverage path, as of 2026-11-26.**
   - *Check in Rhino that Divide Curves takes Plan Coverage's output.* The
     DLL was rebuilt on 2026-11-24 with the portal links, the steps of no
     length and the sqrt lengths; the steps of no length are what made the
     curves invalid before.
-  - *An 83-cell region takes 55.8 s natively on windows-amd64, no kicks; the aim is about
-    30 s.* Fen's own shape (528 vertices, spacing 0.6), not committed. The
-    portal links took it from over ten minutes, with no travel left on the
-    corner fallback. All of the time is the first local search: about 140k
-    route searches, nearly all costing candidate orders that are dropped
-    only after some rows are computed, since a swap or reversal changes
-    long stretches and each position has its own set of cells still to
-    come. The search itself is not the lever: A* with a straight-line
-    floor settled 16% fewer nodes, same distances (ad hoc, Python). Fewer
-    candidates needing rows is, but that can change plans, so it needs a
-    quality check against the current search first.
+  - *An 83-cell region takes about 29 s natively on windows-amd64, no kicks,
+    down from 56 s (2026-11-25, ad hoc, three runs each, medians; this
+    machine's timings vary by up to a third).* Fen's own shape (528
+    vertices, spacing 0.6), not committed; in Grasshopper at spacing 0.175
+    with Resample On Lattice, 28.5 s. Every run gave the same plan. A full
+    Python run counts 192,941 candidate orders, 3.17M rows and 1.67M route
+    searches (the earlier "about 140k" came from a time-limited profile).
+    A move shifts every cell between its old and new place, so the stretch
+    to cost is long, and the same neighbour pairs are searched again with
+    a filled set that differs by one far-away cell. Two changes, each
+    leaving every plan identical:
+    - `Router.costs` keeps each answer with the cells its search read
+      and their state, and reuses it for any filled set that agrees on
+      them: the search would take the same steps. Searches 1.67M to
+      419k; native 56 to 38 s. `test_costs_reused_across_filled_sets_are_exact`
+      fails when the read set is ignored.
+    - In C++ only, constant overhead: the gap table as an array, each
+      link's cells precomputed for the read set, the memo looked up
+      without copying the filled set, `route`'s buffers kept, and moves
+      kept as numbers rather than built orders. 38 to 29 s.
+    Left: Dijkstra's inner loop, about 100 ns a link (`std::function`,
+    each piece's cells on the heap); perhaps 10 s more, unmeasured.
+    - A floor that keeps each cell's walk consistent across a
+      candidate's changed stretch (`_gaps`, `_ahead`): the old one took
+      each pair of cells' least gap on its own, letting a cell be entered
+      and left at the same end. Kept in both, plans identical: on the 64
+      synthetic plans of the comparison set, rows -40% in Python and
+      native time 21.7 to 15.8 s; on Fen's shape no difference beyond the
+      noise (medians 31.7 and 30.8 s).
+      `test_spliced_cost_never_drops_an_order_that_wins` fails when the
+      gaps are made 1% too high.
+  - *The drops cut the visible travel by nine tenths on Fen's shape, and
+    what is left does not survive the resample (2026-11-26, ad hoc,
+    windows-amd64, one run each).* The shape is the version in Fen's
+    Grasshopper file (an outer ring and ten holes, 800 vertices; the
+    numbers above are on an older export), at spacing 0.175, angle 0,
+    phase 0, link 0, no kicks:
+
+    | | visible | parts | travel | native |
+    |---|---|---|---|---|
+    | before the drops | 11.07 | 8 | 1037 | 26.8 s |
+    | with the drops | 1.00 | 11 | 835 | 35.6 s (34.5 s in Grasshopper) |
+
+    On the 144 synthetic plans of the comparison set (eight shapes, three
+    spacings, three angles, both links): 113 better, 24 the same, 7 worse
+    (five still show nothing but travel more, a different local optimum;
+    two show a little more and travel less). Visible 12.19 → 9.94, travel
+    7336 → 6313, time 25 → 58 s. The time left is more searches, not
+    larger ones: the search finds more to improve (280k → 496k searches
+    on the older export, counted before the feet were left out of the
+    graph, not since).
+    Each of the 11 parts left starts at a walk's end and runs back along
+    the cell's last line, 0.01 to 0.44, before the travel leaves. A walk
+    that covers a whole line and must leave from a point inside it either
+    goes back over part of it or fills that part in a second pass, which
+    is a seam; only splitting cells would remove them. Not done, decided
+    with Fen: Resample On Lattice drops them anyway. A free run ignores its
+    vertices, so the corner where the travel turns off the line is never a
+    point, and `min_step` drops the ends that come too close (Fen's
+    settings: free step 2, min step 0.3).
+  - *Small swings of the outline split big cells.* Every turning point in
+    the sweep direction is a cut, however small its swing. Fen's shape
+    has 74; 7 swing less than one spacing (0.006 to 0.115), at three
+    places: two dips in the outer outline and the wobbling top of one
+    hole. Removing their 6 vertices took the cells from 83 to 77, and
+    those with 1 to 3 lines from 12 to 8 (ad hoc, decompose only). At
+    spacing 0.175 and phase 0 no grid line crosses any of the three, so
+    ignoring them would change no fill line: the extra cells come from the
+    cut alone. A swing a grid line crosses must stay a cut, since the line
+    is in two pieces there. What blocks it: a cell is stored as rows, one
+    interval per height, and a merged cell has two at the swing's heights.
+    Keeping the outer ends only would put the swing inside the cell, and
+    the router takes the cells' union as the region, so a travel could
+    cross up to the swing's height outside the outline. Needs cells kept
+    as general polygons, or a cut that knows spacing and phase. Its own
+    step; in the meantime, smoothing such places in the input is the
+    user's choice.
+  - *Two pieces are refused before planning.* Two regions that do not
+    touch used to run for minutes: every travel to the other piece fell
+    back to the corner search over the whole region before the greedy
+    seed ran out. `_one_piece` checks the cells first (portals, or
+    touching at a point) and raises the same error at once.
   - *An entry on a hop's landing point is reached the long way.* The route
     goes on to the line's midpoint and back, so the cost counts a detour
     the shortcut later removes, and plans undervalue the hop. Attaching the
@@ -743,33 +814,29 @@ their own sections above, under *Verified*.
     on reset, input change and removal), inputs changing mid-run, and an
     unconverged path exported unnoticed (output a converged flag). First
     step: the Python search as a stepper, tested chunked against one run.
-  - *Plan Coverage Outside: a second component, decided, not yet written.*
-    Travel runs outside the region only, for work cut out along the
-    outline afterwards (a patch, an appliqué): travel there never shows,
-    so only its length counts, and it never crosses a cell, filled or not
-    (Fen, 2026-11-24). Travel cost then no longer depends on which cells
-    are filled. It is a fixed 4n × 4n table from each walk's exit to each
-    walk's entry, and the order search becomes a generalized TSP over that
-    table, far cheaper than the inside search. `decompose`, `fill_cells`,
-    the walks and the search are shared; only the router is new (shortest
-    paths in the exterior). Its own component rather than an option on
-    Plan Coverage, named to pair with it:
+  - *Plan Coverage Outside, written 2026-11-27; not yet tried in Rhino.*
+    What it does and why is Stage 5 under *Coverage path* below. It is
+    its own component rather than an option on Plan Coverage, named to
+    pair with it; Plan Coverage keeps its name. Its first seven inputs are
+    Plan Coverage's, in the same order, then `Cl` and `EA`. It has no
+    `V`, since nothing shows.
 
-    | Layer | Inside (shipped) | Outside |
+    | Layer | Inside | Outside |
     |---|---|---|
-    | Component | Plan Coverage, `Cover` | Plan Coverage Outside, `CoverOut`, new GUID, Travel tab beside it |
+    | Component | Plan Coverage, `Cover` | Plan Coverage Outside, `CoverOut`, new GUID, Path tab beside it |
     | C# | `PlanCoverageComponent.cs` | `PlanCoverageOutsideComponent.cs` |
     | GHPython shell | `gh/plan_coverage_component.py` | `gh/plan_coverage_outside_component.py` |
     | Python | `coverage_path.plan` | `coverage_path.plan_outside` |
     | Wrapper | `plan_coverage_native` | `plan_coverage_outside_native` |
-    | Export | `coverage_plan` | `coverage_plan_outside` (an added export: ABI 8) |
+    | Export | `coverage_plan` | `coverage_plan_outside` (an added export: ABI 9; 8 went to the visible parts) |
 
-    Inputs as Plan Coverage's. Plan Coverage keeps its name; it is not
-    renamed Plan Coverage Inside. Open before writing it: whether a hole
-    counts as outside (a fill end on a hole's edge cannot reach the outer
-    exterior without crossing the region, and there are no trims, so that
-    travel needs a fallback), and whether travel keeps a clearance from
-    the outline (if so a parameter, Clearance, `Cl`, appended last).
+    Still open:
+    - *The path's end is free.* The last walk may leave into a hole or at
+      a shut end. Whether printing needs it to end outside, ready for O2,
+      is untested.
+    - *Which cell to split.* `_open_up` takes the first cell that works,
+      not the one that makes the shortest plan.
+
   - *Point placement, read off an Ink/Stitch DST.* Now `resample_on_lattice.py`,
     its C++ port (ABI 7) and the Resample On Lattice component: fill pieces on a
     staggered lattice (one-way joins in the columns of the row they reach),
@@ -809,6 +876,19 @@ their own sections above, under *Verified*.
       read. To settle it, export the same region from Ink/Stitch with
       `skip_last` on and off and compare. Either way, keeping the boundary
       end is an option of the generator, not a constant.
+    - *A needle close to a row's end moves back from it instead of going
+      (2026-11-26).* Read off a second DST Fen exported (step 4, 966
+      points): where the lattice falls closer than 0.4 to a row's end, the
+      needle stands 0.4 from the end (24 times; 0.5 twice, the 0.1 mm
+      rounding), so the last 4.1 is 3.7 and 0.4; a needle on the lattice
+      is never closer than 0.4 to an end (0.4 13 times, the rest 0.5 to
+      0.9); the stitch beside a moved needle is 3.6 to 3.9, never over 4.
+      Both ends of a row alike. Resample On Lattice now does this with
+      `min_step` as the distance: no new input, and `min_step` 0.4
+      reproduces the file. Before, `min_step` only dropped points, so a row
+      stopped short of its end or took a step over `step`. On Fen's shape
+      (spacing 0.175, step 4, free step 2, ad hoc): steps along a row
+      longer than 4 went from 9 to 0 at `min_step` 0.3, 7 to 0 at 0.4.
 
 - **`point_in_curve` is swept in y now, and the sawtooth is what is left.**
   Done the same day the baseline was taken; see *Why the point-in-curve scan is
@@ -874,7 +954,16 @@ cells are collinear across a portal and the tatami rows read as one
 surface. And the join between two consecutive lines follows the cell's
 side chain through any vertices between them rather than cutting
 straight across: a monotone cell may still bend inward on one side, and
-the chord would leave it.
+the chord would leave it. Only the corners where the side turns
+(2026-11-26): the cut puts a row vertex on every side at the height of
+every vertex of the region, so most of a side's row vertices lie on a
+straight stretch, and joins carried them all. On Fen's shape at spacing
+0.175 that was 1289 of the 1652 points inside joins; leaving them out cut
+the plan's path from 6619 points to 5314 with the plan unchanged (ad hoc).
+The join stays on the boundary. Going further, to the shortest way inside
+the cell, would drop about 110 more and leave the boundary at every
+outward bend, so it was not done. `test_zigzag_joins_keep_only_the_corners`
+fails on the old joins.
 
 *Two ways to link the lines.* `link=ZIGZAG` is the above. `link=ONE_WAY`
 runs every line the same direction and joins the end of one to the start
@@ -943,6 +1032,37 @@ replaces, so it cannot grow into a long run along the boundary, and the
 inside check still refuses a hop across a notch. The exact version stays
 as `shortest_travel`: the lower bound a travel's length is judged against,
 not the travel itself.
+
+*Drops: straight across the rows (2026-11-26).* The midline was the only
+way onto a line, so an entry at the far end of a long line was reached by
+running past it to the line's middle and back, over cells already filled;
+Fen measured one such travel at about 1.55 in Grasshopper. Ink/Stitch's
+tatami fill avoids it with a grating of travel edges at ±45° and across
+the rows. The fix here is narrower: from every walk end the graph runs
+straight across the rows, up and down, onto the first and last line of
+each other cell, until the way leaves the region or meets a corner. Each
+foot links to its line's midpoint, and a walk end on such a line attaches
+to every foot on it, so a travel can cross the rows to the line it wants
+and run along it to the entry. A foot on the boundary, or on a line the
+midline does not run through, is skipped: it could not join the graph.
+`test_a_travel_can_drop_across_the_rows_to_its_entry`. Results under
+*Still open → Coverage path*.
+
+A foot hangs from its midpoint by that one link, so no route passes
+through it; it is left out of the searched graph and added, like a folded
+run's node, only when the start or a goal attaches to it. Left in, every
+search settled every foot it reached: on an older export of Fen's shape
+at spacing 0.175 the graph grew from 906 links to 4102, a search settled
+1149 nodes instead of 247, and the plan took 147 s instead of 53 s.
+Plans are identical either way (146 compared).
+`test_feet_left_out_of_the_search_keep_every_cost` fails when the feet are
+not added back; the folding test, at angle 0, does not.
+
+*The search rounds visible lengths.* A link's visible length is a sum of
+pieces, so two routes that show the same stretch could differ in the last
+bits, and Dijkstra, comparing visible first, took a route 14.1 long over
+one 3.14 long. Both ports round each link's visible length to a multiple
+of 2⁻³⁰ in the search; the folding test allows 1e-7 for it.
 
 Two cells that touch only at a point share no portal, so the midline
 cannot cross between them. For that case `travel` falls back to the same
@@ -1048,8 +1168,9 @@ windows-amd64, one run each, timings varying by a third between runs). Dropping 
 three or reversals saves under a quarter of that and costs a little
 travel on the small shapes, so all moves stay. `kicks` defaults to 0, in
 Python and in the component. The C++ port runs the flower with 20 in 9.6 s
-(below), but an 83-cell region takes 55.8 s natively with none (ad hoc,
-windows-amd64, 2026-11-24), so 0 stays the default.
+(below), but an 83-cell region takes about 36 s natively with none (ad hoc,
+windows-amd64, 2026-11-26, with the drops; see *Still open*), so 0 stays
+the default.
 
 *What made it fast enough.* The travel graph is built once per plan, and
 each link is stored as its pieces, cut at cell edges and tagged with the
@@ -1101,9 +1222,14 @@ produces:
 
 | Component | Tab | Row | What it does |
 |---|---|---|---|
-| Plan Coverage | Travel | secondary | region to one continuous path; beside the waypoint builders, which join separate curves |
+| Plan Coverage | Path | secondary | region to one continuous path; beside the waypoint builders, which join separate curves |
 | Resample On Lattice | Division | secondary | lines to points, beside Divide Curves and Sample Curve Points |
 | Hatch Region | Division | tertiary | region to lines; the first region-level component, its own row |
+
+The tab was called Travel until 2026-11-27. Fen renamed it Path, because
+the four components in it join pieces into one path, and Plan Coverage's
+path includes the fills, not only the travel between them. Saved files are
+unaffected: they find components by GUID, and the tab name is no contract.
 
 The Decompose Region, Fill Cells and Travel Cells components were removed;
 their functions stay in the module, covered by the tests. Resample On
@@ -1113,9 +1239,140 @@ coverage module says fill and filled rather than stitch. Its C++ port,
 `native/resample_on_lattice.cpp` (ABI 7), matches the Python point for
 point, tested on plans and on 200 random paths.
 
+**Stage 5, landed: `coverage_path.plan_outside`.** Plan's order and walks
+with every travel outside the region, at least the clearance from it. It
+is for printing: the order there is O1, infill, O2, O0, and the infill's
+joins lie on O0, so travel outside never shows and only its length counts.
+What a travel costs then does not depend on which cells are filled, so
+the search runs on a fixed table. `decompose`, the walks and plan's
+`_improve` are shared; the router (`_OutsideRouter`), the seed and the
+splitting are new. Decided with Fen, 2026-11-24 to 27:
+
+- *Leads.* A travel leaves straight on along the walk's last line
+  (`pts[-1] - pts[-2]`, Build Turn Waypoints' `a_v`), until it is the
+  clearance from the region. It comes in the same way along the next
+  walk's first line (`b_v`). Extend Angle turns both about the line's
+  end, away from the cell's other lines.
+  - A lead that would then enter the region goes straight.
+  - Where straight enters too, it takes the shortest of the turns in 5°
+    steps, short of turning back, that get clear. This happens to a line
+    near the top or bottom of a round hole, which meets the hole on a
+    chord too short to get clear.
+  - The smallest turn was tried first. On a round hole it gave a lead
+    running along the hole's bottom, so the rule is now the shortest.
+  - Turns stopped short of 90° at first. Fen's shape (2026-11-27) has two
+    teardrop holes, about 6 wide, with sharp tips, leaning apart. A line
+    ending beside a tip can only get out up the hole, more than 90° from
+    the line. The cell between the holes starts and ends at such places,
+    so it had no way in at any clearance. Up to 175°, it plans up to a
+    clearance of 3. The test is a synthetic copy of that shape, which
+    fails with the old limit.
+  - An end no lead leaves is shut. Only the last walk may end there.
+- *When it fails, it says where.* There are two kinds of failure, and
+  each message gives the place in the plane's coordinates.
+  - *A cell no way into keeps the clearance.* The message names a point
+    in the cell.
+  - *A travel no order avoided.* The message names its two ends. This
+    happens when shut ends leave more than one walk that has to come last.
+  - *Either message also offers a smaller clearance that plans*
+    (`_workable_clearance`).
+    - It halves the interval ten times between 0 and the clearance asked
+      for, as if a smaller clearance never hurt.
+    - The test is a whole plan: the seed, walked the best way, has no
+      blocked travel. The search keeps only cheaper orders, so where the
+      seed passes, the plan does.
+    - The number shown, rounded down to three figures, is tried itself
+      and lowered a step at a time if it fails. A rounded value is not
+      one the halving tried.
+    - The first version tested only that every cell could be reached. On
+      Fen's shape at clearance 5 it offered 3.09, but from 3.067 on no
+      order avoided a blocked travel. It now offers 3.06 there. The holes'
+      widest circle has radius 3.10, so nothing fits in them at 5.
+    - This costs ten to twenty router builds and seeds, only on failure:
+      0.44 s in all on Fen's shape, ad hoc.
+  - The native call hands either back as a result holding only field 15,
+    so that the wrappers can say where.
+- *The way round.* The shortest path that keeps the clearance.
+  - Nodes: the leads' outer ends, the start, and the corners of a polygon
+    about each convex corner of the region. The polygon circumscribes the
+    clearance circle, one side per π/8 of turn at most, so its corners lie
+    at most 2% beyond the clearance.
+  - A link joins two nodes when its segment keeps the clearance from every
+    edge. The test is an exact segment distance, run only against the
+    edges in a grid of side ≥ 2·clearance about samples of the segment;
+    the answer is the same as testing every edge.
+  - Travels may cross one another.
+- *Holes count as outside, at a cost.* Costs are (travels inside a hole,
+  length), compared in that order. A hole is used only where the order
+  cannot do without one, as where both sides of a cell are holes. A hole
+  narrower than twice the clearance has no room and is never entered.
+- *Start* is an input, default (0, 0). It must be outside the region, not
+  in a hole, and at least the clearance from the region, so the first walk
+  is entered from outside like every other.
+- *Fixed spacing.* It fills with `fill_cells(grid_only=True)`. A cell too
+  thin to catch a grid line used to get one line through its middle, off
+  the grid; Fen saw the uneven spacing on a blob shape. Such a cell is now
+  left unfilled. ONE_WAY_SEAMS, whose seams are off the grid, is refused.
+- *Travel outside does not make every order possible; split cells do.*
+  - A zig-zag cell with an even line count leaves on the side it entered.
+    So a hole whose cells all have even counts is never reached, and
+    neither is a cell lying only between such holes. A plate with ten
+    round holes failed this way.
+  - `_open_up` splits an even cell after its first line, into parts of 1
+    and n − 1 lines. Both are odd and both cross. It picks a cell beside
+    a piece of the outside already reached, and repeats until every cell
+    can be reached.
+  - No line moves and none is laid twice: the tests check that the parts
+    partition the cell's lines. Only the join between the two lines
+    becomes a travel, and that join lies on O0, printed anyway.
+  - Cells are split only where needed: none on the gear, spiral and island
+    shapes, one to three on the plates and the small holes. A part has
+    its own index past the cells, and `Plan.parts` maps it to its cell,
+    first line and line count.
+- *Seed.* Greedy from the start, as plan's, with Fleury's rule added: a
+  walk is taken only if every remaining cell stays reachable through the
+  remaining walks and the pieces of the outside they join. The plain
+  greedy stranded a cell between two holes once it had left both.
+- *Tests.* `tests/test_coverage_outside.py` checks every plan from the
+  definition:
+  - every line laid once;
+  - each lead turned by Extend Angle or by a multiple of 5°, under 90°;
+  - each lead ending at least the clearance from the region;
+  - every other segment at least the clearance from every edge.
+
+  It also compares the search with the subset DP's optimum on five shapes,
+  at 20 kicks, and the grid's clearance test with every edge's on 3000
+  segments per shape that pass an edge at about the clearance. With each
+  sample's neighbouring cells left out, 13 to 127 of them came out wrong.
+
+*The port.* `native/coverage_path/outside.hpp` adds the export
+`coverage_plan_outside` (ABI 9). It fills with `grid_only`, so link 2 is
+refused, and field 14 of its result lists the parts. The search is
+plan's own `Planner`, now a template over the router. As with plan, the
+port replays the reference step for step:
+
+- `tests/test_coverage_native.py` checks the same order, parts and
+  pieces on the eight test shapes, at two sweep angles, with and without
+  Extend Angle, one-way, with kicks, and on the split shapes;
+- the six larger shapes drawn for Fen gave the same plans too.
+
+Timings, ad hoc, windows-amd64, Python then native:
+
+| Shape | Fills | Python | Native |
+|---|---|---|---|
+| Plate with ten round holes | 33 | 18.2 s | 0.30 s |
+| The same plate, swept at 45°, Extend Angle 30° | 33 | 20.9 s | 0.24 s |
+| Gear with 24 teeth | 42 | 19.9 s | 0.39 s |
+
 **The C++ port.** `native/coverage_path.cpp` mirrors the module function
 for function and is what the Plan Coverage and Hatch Region components
-call; the Python stays as the reference. It replays the reference step
+call; the Python stays as the reference. Since 2026-11-26 it is in parts
+under `native/coverage_path/`, one stage each (common, decompose, fill,
+travel, router, order), which `coverage_path.cpp` includes into its one
+translation unit, so no build command changed; the router, the part Plan
+Coverage Outside replaces, now stands on its own. The split moved code
+only: g++ produced the same disassembly line for line, and MSVC the same
+5373 functions in a different order. It replays the reference step
 for step, not just to the same cost: Dijkstra's heap compares the same
 (visible, length, node) triples, adjacency lists are built in the same
 order, and the kicks draw from a copy of Python's `random.Random(0)` and
@@ -1131,6 +1388,20 @@ the same order, pieces and visible lengths for every plan on eight. On
 the 30-cell flower without kicks it runs 0.77 s against 8.0 s; with 20
 kicks, 9.6 s (ad hoc, windows-amd64). A result comes back as a handle with numbered
 fields, since its size is not known before the run.
+
+*The components' ports, changed in place on 2026-11-25.* Before release
+Fen chose to rework both rather than append: Plan Coverage gives `P` path,
+`F` fills, `T` travels (travel k into fill k, null where none), `V` the
+visible stretches as curves, and `Cv` a coverage, the path with the
+spacing, angle, phase and plane it was laid with; Resample On Lattice takes
+`Cv`, `St`, `F`, `M` (⊕ `Sg`). Gone: `Pc`, `K`, `O`, `D`, the lengths
+`V` and `T`, and `Fr`, which Hatch Region lost too, having nothing left
+to feed. `Fr` had a default of World XY that matched only
+at angle 0 in World XY, so an unwired frame resampled tilted fills onto
+the wrong lattice without a word; `Cv` cannot disagree with the fills.
+The visible stretches come back as fields 11 to 13 of the plan result
+(ABI 8). The GUIDs did not change; saved files need their wires redone.
+After release the append-only rule in CLAUDE.md holds again.
 
 One thing the port made visible: with 20 kicks the flower's search cost
 fell (1206 to 1149) but its travel after `shortcut` rose (1082 to 1121).

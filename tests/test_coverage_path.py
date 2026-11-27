@@ -28,7 +28,12 @@ from pica_core.coverage_path import (
     FILL,
     TRAVEL,
     _Router,
+    _backward,
+    _foot_on_segment,
+    _forward,
+    _rearrangements,
     _segment_inside_union,
+    _spliced_cost,
     _walks_for,
     decompose,
     fill_cells,
@@ -297,6 +302,26 @@ def test_fill_stays_inside_its_cell():
         for w in f.walks:
             for p in w:
                 assert _inside_cell(cell, p)
+
+
+@pytest.mark.parametrize("rings,angle", [([SQUARE, HOLE], 0.5), ([COMB], 0.5),
+                                         ([U_SHAPE], 0.3)],
+                         ids=["donut", "comb", "u"])
+def test_zigzag_joins_keep_only_the_corners(rings, angle):
+    """A join follows the cell's side through the corners where the side
+    turns, and through no other point. The cut puts a row vertex on every
+    side at the height of every vertex of the region, and joins used to
+    carry each of them: tilted, these shapes had points on straight
+    stretches. The walk's segments still lie in the cell, so a side that
+    bends inward is still followed round."""
+    dec = decompose(rings, angle=angle)
+    for f in fill_cells(dec, 0.3, phase=0.1):
+        cell = dec.cells[f.cell]
+        for w in f.walks:
+            for a, p, b in zip(w, w[1:], w[2:]):
+                assert not _on_segment_pt(p, a, b), (f.cell, p)
+            for a, b in zip(w, w[1:]):
+                assert _inside_cell(cell, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), angle)
 
 
 def test_lines_of_neighbouring_cells_share_the_grid():
@@ -875,6 +900,68 @@ def test_plan_reaches_the_subset_dp_optimum(rings, angle, link):
                        _subset_dp(router, fills, len(dec.cells)))
 
 
+@pytest.mark.parametrize("rings", [_holes_row(3), [COMB]], ids=["holes3", "comb"])
+def test_costs_reused_across_filled_sets_are_exact(rings):
+    """Router.costs reuses an answer for any filled set that agrees on the
+    cells the search read. Every exit to every entry, under every filled
+    set from an order's suffixes and those with one cell flipped, must
+    equal a fresh search's, to the bit. Reusing on (exit, entries) alone,
+    ignoring what was read, fails this."""
+    dec = decompose(rings)
+    fills = fill_cells(dec, 0.3, phase=0.1)
+    n = len(dec.cells)
+    router = _Router(dec, fills, 1e-9)
+    fresh = _Router(dec, fills, 1e-9)
+    sets = set()
+    for k in range(n + 1):
+        base = frozenset(range(k, n))
+        sets.add(base)
+        sets.update(base ^ {c} for c in range(n))
+    reused = 0
+    for hidden in sorted(sets, key=sorted):
+        for a in range(n):
+            for b in range(n):
+                if a == b:
+                    continue
+                entries = tuple(fills[b].walks[e][0] for e in range(4))
+                for d in range(4):
+                    exit_ = fills[a].walks[d][-1]
+                    searched = len(router._read.get((exit_, entries), ()))
+                    got = router.costs(exit_, entries, hidden)
+                    want = [c for c, _ in fresh.route(exit_, list(entries), hidden, paths=False)]
+                    assert got == want
+                    reused += len(router._read[(exit_, entries)]) == searched
+    assert reused > 0
+
+
+@pytest.mark.parametrize("start", [None, (0.1, 0.1)], ids=["free", "start"])
+@pytest.mark.parametrize("link", [ZIGZAG, ONE_WAY], ids=["zigzag", "one_way"])
+@pytest.mark.parametrize("rings,angle", [(_holes_row(3), 0.0), ([COMB], 0.5)],
+                         ids=["holes3", "comb-tilted"])
+def test_spliced_cost_never_drops_an_order_that_wins(rings, angle, link, start):
+    """The guard on _spliced_cost's pruning. Every order one move from the
+    seed is offered against a best it beats by a hair; a floor anywhere
+    above the true cost drops it, and the search would then keep a worse
+    order than it was shown. Gap floors made only 1% too high fail every
+    holes3 case; the tilted comb's floors are too loose to show 1%."""
+    dec = decompose(rings, angle=angle)
+    fills = fill_cells(dec, 0.3, phase=0.1, link=link)
+    router = _Router(dec, fills, 1e-9)
+    cells = list(range(len(dec.cells)))
+    table = _forward(router, fills, cells, start)
+    back = _backward(router, fills, cells)
+    tried = 0
+    for lo, cand in _rearrangements(cells):
+        exact, _ = _walks_for(router, fills, cand, start)
+        if cand == cells or exact is None:
+            continue
+        best = (exact[0], exact[1] + 1e-6)
+        got = _spliced_cost(router, fills, cells, cand, start, table, back, lo, best, 1e-9)
+        assert got is not None and _cost_close(got, exact), (lo, cand)
+        tried += 1
+    assert tried > 50
+
+
 def test_travel_back_across_the_cell_just_finished_shows():
     """The left arm filled bottom to top ends at its top, and the way to
     the bar is back down the whole arm, over fresh rows: visible. Walked
@@ -889,6 +976,88 @@ def test_travel_back_across_the_cell_just_finished_shows():
     down = travel(dec, fills, unfilled, fills[left].walks[REVERSE][-1], goal)
     assert visible_length(up, dec, fills, unfilled) > 1.5
     assert visible_length(down, dec, fills, unfilled) < 0.6
+
+
+@pytest.mark.parametrize("rings", [[U_SHAPE], [COMB], _holes_row(2)], ids=["u", "comb", "holes2"])
+def test_visible_parts_are_what_visible_measures(rings):
+    """With only the goal cell unfilled most of a travel shows. Its
+    visible parts add up to the visible length and lie on the path."""
+    dec = decompose(rings)
+    fills = fill_cells(dec, 0.3, phase=0.1)
+    router = _Router(dec, fills, 1e-9)
+    n = len(dec.cells)
+    shown = 0
+    for a in range(n):
+        for b in range(n):
+            if a == b:
+                continue
+            hidden = frozenset([b])
+            for d in range(4):
+                cost, path = router.route(fills[a].walks[d][-1], [fills[b].walks[0][0]], hidden)[0]
+                path = router.shortcut(path, hidden)
+                parts = router.visible_parts(path, hidden)
+                total = sum(_path_length(part) for part in parts)
+                assert total == pytest.approx(router.visible(path, hidden), abs=1e-9)
+                for part in parts:
+                    for q in part:
+                        assert any(_on_segment_pt(q, u, v) for u, v in zip(path, path[1:]))
+                shown += total > 0
+    assert shown > 0
+
+
+def _band(m):
+    """A 2m+1 by 2 band with m teeth below and m above, staggered."""
+    bot = [(0.0, 0.0)]
+    for i in range(m):
+        bot += [(2.0 * i + 1, 0.0), (2.0 * i + 1, -1.5), (2.0 * i + 2, -1.5), (2.0 * i + 2, 0.0)]
+    bot += [(2.0 * m + 1, 0.0)]
+    top = [(2.0 * m + 1, 2.0)]
+    for i in range(m - 1, -1, -1):
+        top += [(2.0 * i + 1.5, 2.0), (2.0 * i + 1.5, 3.5), (2.0 * i + 0.5, 3.5), (2.0 * i + 0.5, 2.0)]
+    top += [(0.0, 2.0)]
+    return [bot + top]
+
+
+@pytest.mark.parametrize("rings,angle", [([COMB], 0.0), (_holes_row(3), 0.0), ([SQUARE, HOLE], 0.0),
+                                         (_band(3), 1.1)], ids=["comb", "holes3", "donut", "band"])
+def test_a_travel_can_drop_across_the_rows_to_its_entry(rings, angle):
+    """From any walk end to any other cell's entry, under any filled set
+    of one cell: no worse than dropping straight across the rows onto the
+    entry's line and running along it, wherever that way is open. Before
+    drops, a line was entered only at its midpoint, and an entry at the
+    far end of a long line was reached by running past it and back."""
+    dec = decompose(rings, angle=angle)
+    fills = fill_cells(dec, 0.3, phase=0.1)
+    router = _Router(dec, fills, 1e-9)
+    n = len(dec.cells)
+    beaten = 0
+    for a in range(n):
+        exits = {w[-1] for w in fills[a].walks}
+        for b in range(n):
+            if a == b or not fills[b].lines:
+                continue
+            for d in range(4):
+                g = fills[b].walks[d][0]
+                line = next(ln for ln in (fills[b].lines[0], fills[b].lines[-1])
+                            if _on_segment_pt(g, ln[0], ln[1]))
+                for e in exits:
+                    foot = _foot_on_segment(e, line[0], line[1], 1e-9)
+                    # A foot on the outline would run the way along it,
+                    # which no travel may do.
+                    if foot is None or any(_on_segment_pt(foot, r[i], r[(i + 1) % len(r)])
+                                           for r in rings for i in range(len(r))):
+                        continue
+                    way = [e, foot, g]
+                    if any(router.pieces(p, q) is None for p, q in zip(way, way[1:]) if p != q):
+                        continue
+                    for hidden in (frozenset(range(n)), frozenset(range(n)) - {a}):
+                        mine = (router.visible(way, hidden), _path_length(way))
+                        cost, _ = router.route(e, [g], hidden, paths=False)[0]
+                        assert cost[0] <= mine[0] + 1e-9, (a, b, d, e)
+                        if cost[0] >= mine[0] - 1e-9:
+                            assert cost[1] <= mine[1] + 1e-9, (a, b, d, e)
+                        beaten += 1
+    assert beaten > 0
 
 
 def test_plan_visible_is_what_its_travels_show():
@@ -914,6 +1083,24 @@ def test_plan_from_a_given_start_travels_from_it_first():
     assert p.pieces[0].kind == TRAVEL and p.pieces[0].points[0] == (1.5, 0.1)
 
 
+def _shifted(ring, dx):
+    return [(x + dx, y) for x, y in ring]
+
+
+def test_plan_refuses_two_pieces_before_searching(monkeypatch):
+    """Two combs apart: refused from the cells alone, before the router
+    is built. Found by searching, it took minutes on two large pieces."""
+    import pica_core.coverage_path as cp
+    dec = decompose([COMB, _shifted(COMB, 20.0)])
+    fills = fill_cells(dec, 0.3, phase=0.1)
+
+    def no_router(*args):
+        raise AssertionError("the router was built")
+    monkeypatch.setattr(cp, "_Router", no_router)
+    with pytest.raises(ValueError, match="another piece"):
+        plan(dec, fills)
+
+
 def test_plan_crosses_a_pinch():
     dec = decompose([HOURGLASS])
     fills = fill_cells(dec, 0.2, phase=0.1)
@@ -926,7 +1113,9 @@ def test_plan_crosses_a_pinch():
 def test_folding_the_midline_keeps_every_cost(rings):
     """Searches run over the graph with each cell's run of line midpoints
     folded into one link. Against the unfolded graph, every route between
-    every pair of walk ends, under every filled set, costs the same."""
+    every pair of walk ends, under every filled set, costs the same: the
+    length exactly, the visible length within the search's snapping, which
+    rounds each link to 2**-30 and so a folded run once, not per line."""
     dec = decompose(rings)
     fills = fill_cells(dec, 0.3, phase=0.1)
     folded = _Router(dec, fills, 1e-9)
@@ -944,8 +1133,36 @@ def test_folding_the_midline_keeps_every_cost(rings):
             a = folded.route(start, list(goals), hidden)
             b = plain.route(start, list(goals), hidden)
             for (ca, pa), (cb, pb) in zip(a, b):
-                assert _cost_close(ca, cb)
+                assert ca[0] == pytest.approx(cb[0], abs=1e-7)
+                assert ca[1] == pytest.approx(cb[1], abs=1e-9)
                 assert _path_length(pa) == pytest.approx(_path_length(pb))
+
+
+def test_feet_left_out_of_the_search_keep_every_cost():
+    """A foot made for the drops hangs from its line's midpoint by one link,
+    and is left out of the searched graph until an end attaches to it (see
+    _contract). Against the graph with every foot in it, every route from a
+    walk end to every other, with any one cell filled, costs the same.
+    Tilted, because there some routes need a foot's link to its midpoint:
+    this fails when the feet are not added back, which the folding test
+    above, at angle 0, does not notice."""
+    dec = decompose([COMB], angle=0.5)
+    fills = fill_cells(dec, 0.3, phase=0.1)
+    hung = _Router(dec, fills, 1e-9)
+    plain = _Router(dec, fills, 1e-9)
+    plain.cadj = [[(v, length, pieces, ()) for v, length, pieces in a] for a in plain.adj]
+    plain.folded = {}
+    assert hung._hung
+    n = len(dec.cells)
+    ends = list(dict.fromkeys(w[i] for f in fills for w in f.walks for i in (0, -1)))
+    for a in range(n):
+        hidden = frozenset(range(n)) - {a}
+        for e in ends:
+            goals = [g for g in ends if g != e]
+            for (ca, _), (cb, _) in zip(hung.route(e, goals, hidden, paths=False),
+                                        plain.route(e, goals, hidden, paths=False)):
+                assert ca[0] == pytest.approx(cb[0], abs=1e-7)
+                assert ca[1] == pytest.approx(cb[1], abs=1e-9)
 
 
 # --- ONE_WAY_SEAMS -------------------------------------------------------------
