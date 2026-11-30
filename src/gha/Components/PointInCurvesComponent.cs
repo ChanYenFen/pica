@@ -4,7 +4,6 @@ using System.Drawing;
 using Pica.Native;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Types;
-using Rhino;
 using Rhino.Geometry;
 
 namespace Pica.Components;
@@ -22,8 +21,6 @@ public sealed class PointInCurvesComponent : GH_Component
 {
     // Contract: never change. Saved .gh files find this component by it.
     private static readonly Guid Id = new("6f2c1e4a-8b3d-4e7f-9a15-2c4d7e8f1b30");
-
-    private const double NoDocumentTolerance = 0.001;
 
     public PointInCurvesComponent()
         : base("Point In Curves", "PtInCrvs",
@@ -130,13 +127,8 @@ public sealed class PointInCurvesComponent : GH_Component
 
         double chordTol = 0.0;
         da.GetData(4, ref chordTol);
-        if (chordTol < 0.0)
-        {
-            AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Chord Tolerance cannot be negative.");
+        if (!ChordTolerance.TryResolve(this, ref chordTol))
             return;
-        }
-        if (chordTol == 0.0)
-            chordTol = RhinoDoc.ActiveDoc?.ModelAbsoluteTolerance ?? NoDocumentTolerance;
 
         // A skipped point keeps its slot in the output, so the results stay lined up
         // with whatever the points were paired against upstream.

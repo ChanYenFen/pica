@@ -14,7 +14,7 @@ public sealed class PicaInfo : GH_AssemblyInfo
     public override string Version => typeof(PicaInfo).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
     public override Bitmap Icon => Icons.Library;
     public override string Description =>
-        "Orders curves and points to minimise travel between them (greedy k-NN + 2-opt, native C++ core).";
+        "Divides, orders and joins curves and points into paths, and covers regions with them (native C++ core).";
     public override string AuthorName => "Yen-Fen Chan";
     public override string AuthorContact => "https://github.com/ChanYenFen/pica";
 }

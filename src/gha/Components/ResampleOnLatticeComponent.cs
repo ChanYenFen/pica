@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using Pica.Native;
@@ -10,7 +9,7 @@ using Rhino.Geometry;
 namespace Pica.Components;
 
 /// <summary>
-/// Resamples Plan Coverage's path onto a staggered lattice, on the line grid it was planned
+/// Resamples a planned path onto a staggered lattice, on the line grid it was planned
 /// on. Fill pieces follow the lattice; travel pieces are split evenly by length.
 /// </summary>
 public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParameterComponent
@@ -27,7 +26,7 @@ public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParam
 
     public ResampleOnLatticeComponent()
         : base("Resample On Lattice", "ResampleLat",
-               "Resamples Plan Coverage's path onto a staggered lattice: rows take the lattice's " +
+               "Resamples a Plan Coverage or Plan Coverage Outside path onto a staggered lattice: rows take the lattice's " +
                "points, joins between rows its columns, travels are split evenly by length.",
                "Pica", "Division")
     {
@@ -41,7 +40,7 @@ public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParam
     protected override void RegisterInputParams(GH_InputParamManager p)
     {
         p.AddGenericParameter("Coverage", "Cv",
-            "Plan Coverage's coverage: its path, and the spacing, angle and plane it was laid with.",
+            "From Plan Coverage or Plan Coverage Outside: the path, and the spacing, angle and plane it was laid with.",
             GH_ParamAccess.item);
         p.AddNumberParameter("Step", "St", "Point distance along a row. Greater than 0.", GH_ParamAccess.item);
         p.AddNumberParameter("Free Step", "F", "Longest step along a travel. 0 takes Step.", GH_ParamAccess.item, 0.0);
@@ -83,7 +82,7 @@ public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParam
         if (goo is not CoverageGoo { Value: Coverage cov })
         {
             AddRuntimeMessage(GH_RuntimeMessageLevel.Error,
-                $"Coverage takes Plan Coverage's Cv output, not {goo.TypeName}.");
+                $"Coverage takes the Cv output of Plan Coverage or Plan Coverage Outside, not {goo.TypeName}.");
             return;
         }
 
@@ -102,7 +101,7 @@ public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParam
         {
             resampled = CoverageCore.ResampleOnLattice(
                 cov.Runs, spacing, step, cov.Angle, cov.Phase, stagger,
-                freeStep == 0.0 ? step : freeStep, false, minStep == 0.0 ? spacing : Math.Max(minStep, 0.0));
+                freeStep == 0.0 ? step : freeStep, minStep == 0.0 ? spacing : Math.Max(minStep, 0.0));
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {

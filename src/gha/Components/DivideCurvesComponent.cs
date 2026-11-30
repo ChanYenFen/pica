@@ -137,7 +137,7 @@ public sealed class DivideCurvesComponent : GH_Component
 
         if (skipped.Count > 0)
             AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
-                Messages.Skipped(skipped, "null curve or non-positive segment length"));
+                Messages.Skipped(skipped, "null curve or non-positive segment length", "divided"));
         if (singleDivision > 0)
             AddRuntimeMessage(GH_RuntimeMessageLevel.Remark,
                 $"{singleDivision} curve(s) had a Segment Length above {MaxSegLength:G6} and were divided once " +

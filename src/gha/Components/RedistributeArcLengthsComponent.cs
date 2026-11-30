@@ -144,7 +144,7 @@ public sealed class RedistributeArcLengthsComponent : GH_Component
             }
             if (skipped.Count > 0)
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
-                    Messages.Skipped(skipped, $"out-of-range corner index in branch {path}"));
+                    Messages.Skipped(skipped, $"out-of-range corner index in branch {path}", "kept"));
 
             // The native side wants corner arc lengths ascending.
             kept.Sort();

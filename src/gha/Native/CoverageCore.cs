@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Rhino.Geometry;
 
 namespace Pica.Native;
@@ -22,7 +23,7 @@ internal static class CoverageCore
 
     // Field numbers of a coverage result, as coverage_path.cpp defines them.
     private const int FCellCounts = 0, FCellPoints = 1, FLineCounts = 2, FLinePoints = 3,
-                      FWalkCounts = 4, FWalkPoints = 5, FOrder = 6, FPieceKinds = 7,
+                      FWalkCounts = 4, FWalkPoints = 5, FPieceKinds = 7,
                       FPieceCounts = 8, FPiecePoints = 9, FPieceVisible = 10,
                       FPieceParts = 11, FPartCounts = 12, FPartPoints = 13, FSplits = 14, FStuck = 15;
 
@@ -40,7 +41,7 @@ internal static class CoverageCore
 
     internal sealed class Piece
     {
-        public int Kind { get; init; }            // 0 fill, 1 travel
+        public bool IsTravel { get; init; }       // else a fill
         public Point2d[] Points { get; init; } = Array.Empty<Point2d>();
         public double Visible { get; init; }      // travel no later fill covers; 0 for a fill
 
@@ -50,15 +51,10 @@ internal static class CoverageCore
 
     internal sealed class Plan
     {
-        public Hatch Hatch { get; } = new();
-        public List<(int cell, int walk)> Order { get; } = new();
         public List<Piece> Pieces { get; } = new();
 
-        /// <summary>
-        /// Plan Coverage Outside only: each part of a cell filled in two, by the index it has
-        /// in <see cref="Order"/> in place of the cell's own.
-        /// </summary>
-        public List<(int index, int cell, int firstLine, int lineCount)> Parts { get; } = new();
+        /// <summary>Plan Coverage Outside only: how many cells were filled in parts.</summary>
+        public int SplitCells { get; set; }
     }
 
     /// <summary>
@@ -81,7 +77,7 @@ internal static class CoverageCore
                         : !c.IsValid ? "invalid"
                         : !c.IsClosed ? "open"
                         : null;
-            Polyline? pl = c != null && why == null ? Flatten(c, chordTol) : null;
+            Polyline? pl = c != null && why == null ? PicaCore.Flatten(c, chordTol, out _) : null;
             if (why == null)
                 why = pl == null ? "could not be flattened"
                     : pl.Count < 4 ? $"flattened to {pl.Count} vertices"
@@ -100,15 +96,6 @@ internal static class CoverageCore
             rings.Add(ring);
         }
         return rejected.Count == 0 ? rings : null;
-    }
-
-    /// <summary>A polyline's vertices are exact; anything else is straightened to within chordTol.</summary>
-    public static Polyline? Flatten(Curve curve, double chordTol)
-    {
-        if (curve.TryGetPolyline(out Polyline exact))
-            return exact;
-        // The zeros switch off every constraint but the chord height.
-        return curve.ToPolyline(0, 0, 0, 0, 0, chordTol, 0, 0, true)?.ToPolyline();
     }
 
     public static unsafe Hatch HatchRegion(List<Point2d[]> rings, double spacing, double angle, double phase, int link)
@@ -212,10 +199,6 @@ internal static class CoverageCore
         try
         {
             var plan = new Plan();
-            ReadHatch(handle, plan.Hatch);
-            int[] order = Ints(handle, FOrder);
-            for (int k = 0; k + 1 < order.Length; k += 2)
-                plan.Order.Add((order[k], order[k + 1]));
             int[] kinds = Ints(handle, FPieceKinds);
             List<Point2d[]> points = Split(Points(handle, FPiecePoints), Ints(handle, FPieceCounts));
             double[] visible = Doubles(handle, FPieceVisible);
@@ -225,14 +208,14 @@ internal static class CoverageCore
             {
                 plan.Pieces.Add(new Piece
                 {
-                    Kind = kinds[k], Points = points[k], Visible = visible[k],
+                    IsTravel = kinds[k] == 1, Points = points[k], Visible = visible[k],
                     VisibleParts = parts.GetRange(at, partsPer[k]),
                 });
                 at += partsPer[k];
             }
+            // Four per part: its index, its cell, its first line and line count.
             int[] splits = Ints(handle, FSplits);
-            for (int k = 0; k + 3 < splits.Length; k += 4)
-                plan.Parts.Add((splits[k], splits[k + 1], splits[k + 2], splits[k + 3]));
+            plan.SplitCells = splits.Where((_, k) => k % 4 == 1).Distinct().Count();
             return plan;
         }
         finally
@@ -247,22 +230,10 @@ internal static class CoverageCore
     /// </summary>
     public static unsafe Point2d[] ResampleOnLattice(
         IReadOnlyList<(Point2d[] points, bool free)> runs, double spacing, double step, double angle,
-        double phase, double stagger, double freeStep, bool skipRowEnds, double minStep)
+        double phase, double stagger, double freeStep, double minStep)
     {
-        var counts = new int[runs.Count];
-        var free = new int[runs.Count];
-        var xy = new List<double>();
-        for (int r = 0; r < runs.Count; r++)
-        {
-            counts[r] = runs[r].points.Length;
-            free[r] = runs[r].free ? 1 : 0;
-            foreach (Point2d p in runs[r].points)
-            {
-                xy.Add(p.X);
-                xy.Add(p.Y);
-            }
-        }
-        double[] flat = xy.ToArray();
+        (double[] flat, int[] counts) = Pack(runs.Select(r => r.points).ToList());
+        int[] free = runs.Select(r => r.free ? 1 : 0).ToArray();
         int capacity = flat.Length + 16;
         while (true)
         {
@@ -274,30 +245,27 @@ internal static class CoverageCore
             fixed (double* op = output)
             {
                 status = NativeMethods.ResampleOnLattice(xp, cp, fp, runs.Count, spacing, step, angle, phase,
-                                                         stagger, freeStep, skipRowEnds ? 1 : 0, minStep, Tol,
+                                                         stagger, freeStep, skipRowEnds: 0, minStep, Tol,
                                                          op, capacity, &need);
             }
             if (status != 0)
                 throw new ArgumentException(ResampleMessage(status));
             if (need <= capacity)
             {
-                var result = new Point2d[need];
-                for (int i = 0; i < need; i++)
-                    result[i] = new Point2d(output[2 * i], output[2 * i + 1]);
-                return result;
+                return Pairs(output, need);
             }
             capacity = need;
         }
     }
 
-    private static (double[] xy, int[] counts) Pack(List<Point2d[]> rings)
+    private static (double[] xy, int[] counts) Pack(IReadOnlyList<Point2d[]> runs)
     {
-        var counts = new int[rings.Count];
+        var counts = new int[runs.Count];
         var xy = new List<double>();
-        for (int i = 0; i < rings.Count; i++)
+        for (int i = 0; i < runs.Count; i++)
         {
-            counts[i] = rings[i].Length;
-            foreach (Point2d p in rings[i])
+            counts[i] = runs[i].Length;
+            foreach (Point2d p in runs[i])
             {
                 xy.Add(p.X);
                 xy.Add(p.Y);
@@ -352,9 +320,14 @@ internal static class CoverageCore
     private static Point2d[] Points(IntPtr handle, int field)
     {
         double[] v = Doubles(handle, field);
-        var pts = new Point2d[v.Length / 2];
-        for (int i = 0; i < pts.Length; i++)
-            pts[i] = new Point2d(v[2 * i], v[2 * i + 1]);
+        return Pairs(v, v.Length / 2);
+    }
+
+    private static Point2d[] Pairs(double[] xy, int count)
+    {
+        var pts = new Point2d[count];
+        for (int i = 0; i < count; i++)
+            pts[i] = new Point2d(xy[2 * i], xy[2 * i + 1]);
         return pts;
     }
 

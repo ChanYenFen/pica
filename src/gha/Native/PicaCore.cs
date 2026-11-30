@@ -133,8 +133,8 @@ internal static class PicaCore
     /// <paramref name="low"/> must be positive, or the native loop never advances; it throws.
     /// <paramref name="high"/> below <paramref name="low"/> is clamped to it.
     /// The output buffer is sized from the same bound as
-    /// geometry_utils.redistribute_arc_lengths_native: one step of <c>min(low, high)</c> at a
-    /// time. Undercounting it overruns the buffer.
+    /// geometry_utils.redistribute_arc_lengths_native: one step of <c>low</c> at a time, the
+    /// smallest there is. Undercounting it overruns the buffer.
     /// </remarks>
     public static unsafe double[] RedistributeArcLengths(
         IReadOnlyList<double> arcLengths, double low, double high, int mode, double flatPct,
@@ -163,8 +163,7 @@ internal static class PicaCore
             cornerLengths[k] = arcLengths[idx];
         }
 
-        double minStep = low < high ? low : high;
-        var outArcLengths = new double[(int)(totalLength / minStep) + numCorners + 10];
+        var outArcLengths = new double[(int)(totalLength / low) + numCorners + 10];
         int outCount = 0;
 
         // A zero-length array pins to null, which is what the ABI expects for no corners.
@@ -175,10 +174,7 @@ internal static class PicaCore
                                               cl, numCorners, ol, &outCount);
         }
 
-        var result = new double[outCount];
-        for (int k = 0; k < outCount; k++)
-            result[k] = outArcLengths[k];
-        return result;
+        return outArcLengths.AsSpan(0, outCount).ToArray();
     }
 
     /// <summary>Waypoints for one turn: leaving E, then arriving at S. Flat x,y pairs.</summary>
@@ -228,15 +224,8 @@ internal static class PicaCore
                                              xp, &exitCount, np, &entryCount);
         }
 
-        return new TurnWaypoints(Trim(exitPts, exitCount), Trim(entryPts, entryCount));
-    }
-
-    private static double[] Trim(double[] buffer, int pointCount)
-    {
-        var trimmed = new double[pointCount * 2];
-        for (int k = 0; k < trimmed.Length; k++)
-            trimmed[k] = buffer[k];
-        return trimmed;
+        return new TurnWaypoints(exitPts.AsSpan(0, exitCount * 2).ToArray(),
+                                 entryPts.AsSpan(0, entryCount * 2).ToArray());
     }
 
     /// <summary>Length of start → ordered[0] → ordered[1] → … .</summary>
@@ -326,13 +315,7 @@ internal static class PicaCore
             }
         }
 
-        if (pieces.Length != total * 6)
-        {
-            var trimmed = new double[total * 6];
-            for (int k = 0; k < trimmed.Length; k++)
-                trimmed[k] = pieces[k];
-            pieces = trimmed;
-        }
+        Array.Resize(ref pieces, total * 6);
 
         return new ShatterResult(pieces, pieceCounts);
     }
@@ -494,7 +477,8 @@ internal static class PicaCore
         if (!curve.IsClosed)
             throw new ArgumentException("The curve must be closed for containment to mean anything.", nameof(curve));
 
-        Polyline boundary = Discretize(curve, chordTol, out discretized);
+        Polyline boundary = Flatten(curve, chordTol, out discretized)
+            ?? throw new ArgumentException("The curve could not be discretized into a polyline.", nameof(curve));
 
         int start = into.Count;
         foreach (Point3d p in boundary)
@@ -559,13 +543,13 @@ internal static class PicaCore
         return projected;
     }
 
-    /// <summary>Flattens a curve to a polyline whose deviation from it is bounded.</summary>
+    /// <summary>Flattens a curve to a polyline whose deviation from it is bounded; null if Rhino cannot.</summary>
     /// <remarks>
     /// DivideByCount is deliberately not used: equal spacing has no error bound, so
     /// nothing could be claimed about a classification near the boundary. A chord
     /// height bounds it directly.
     /// </remarks>
-    private static Polyline Discretize(Curve curve, double chordTol, out bool discretized)
+    public static Polyline? Flatten(Curve curve, double chordTol, out bool discretized)
     {
         // Already a polyline: its vertices are exact, so there is no error to bound.
         if (curve.TryGetPolyline(out Polyline exact))
@@ -576,11 +560,7 @@ internal static class PicaCore
 
         discretized = true;
         // The zeros switch off every constraint but the chord height.
-        PolylineCurve? pc = curve.ToPolyline(0, 0, 0, 0, 0, chordTol, 0, 0, true);
-        Polyline? pl = pc?.ToPolyline();
-        if (pl == null)
-            throw new ArgumentException("The curve could not be discretized into a polyline.", nameof(curve));
-        return pl;
+        return curve.ToPolyline(0, 0, 0, 0, 0, chordTol, 0, 0, true)?.ToPolyline();
     }
 
     private static string StatusMessage(int status) => status switch

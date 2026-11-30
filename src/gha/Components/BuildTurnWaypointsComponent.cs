@@ -156,7 +156,7 @@ public sealed class BuildTurnWaypointsComponent : GH_Component
 
         if (tooShort.Count > 0)
             AddRuntimeMessage(GH_RuntimeMessageLevel.Remark,
-                Messages.Skipped(tooShort, "turn whose stroke has fewer than two points"));
+                Messages.Skipped(tooShort, "turn whose stroke has fewer than two points", "built"));
         if (offPlane > 0)
             AddRuntimeMessage(GH_RuntimeMessageLevel.Remark,
                 $"{offPlane} of the points defining these turns sit off the plane and were flattened onto it. " +

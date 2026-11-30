@@ -21,13 +21,8 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
     // Contract: never change. Saved .gh files find this component by it.
     private static readonly Guid Id = new("c8113af8-5e07-45c4-a086-736401a71ea3");
 
-    private const double NoDocumentTolerance = 0.001;
-    private const string ChordName = "Chord Tolerance";
-
     // Hidden until added with ⊕, after the seven always shown.
-    private static readonly OptionalInputs Extra = new(7,
-        () => OptionalInputs.Optional<Grasshopper.Kernel.Parameters.Param_Number>(ChordName, "Ct",
-            "How far a curve may be straightened when it is flattened. Absent or 0, the document's tolerance."));
+    private static readonly OptionalInputs Extra = new(7, CoverageInputs.ChordParam);
 
     public HatchRegionComponent()
         : base("Hatch Region", "Hatch",
@@ -92,7 +87,7 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
             AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "No curves to hatch.");
             return;
         }
-        double spacing = 0.0, angle = 0.0, phase = 0.0, chordTol = 0.0;
+        double spacing = 0.0, angle = 0.0, phase = 0.0;
         int link = 0, direction = 0;
         Plane plane = Plane.WorldXY;
         if (!da.GetData(1, ref spacing))
@@ -102,28 +97,16 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
         da.GetData(4, ref link);
         da.GetData(5, ref direction);
         da.GetData(6, ref plane);
-        chordTol = OptionalInputs.Read(this, da, ChordName, 0.0);
 
         if (direction < 0 || direction > 3)
         {
             AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Direction must be 0, 1, 2 or 3.");
             return;
         }
-        if (chordTol < 0.0)
-        {
-            AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Chord Tolerance cannot be negative.");
-            return;
-        }
-        if (chordTol == 0.0)
-            chordTol = RhinoDoc.ActiveDoc?.ModelAbsoluteTolerance ?? NoDocumentTolerance;
 
-        // One region is one input: a bad ring refuses the whole of it.
-        List<Point2d[]>? rings = CoverageCore.Rings(curves, plane, chordTol, out var rejected);
+        List<Point2d[]>? rings = CoverageInputs.ReadRings(this, da, curves, plane);
         if (rings == null)
-        {
-            AddRuntimeMessage(GH_RuntimeMessageLevel.Error, PlanCoverageComponent.BadRings(rejected));
             return;
-        }
 
         CoverageCore.Hatch hatch;
         try

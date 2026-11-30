@@ -132,7 +132,7 @@ public sealed class SortCurvesComponent : GH_Component
 
             if (skipped.Count > 0)
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
-                    Messages.Skipped(skipped, $"null or degenerate curve in branch {path}"));
+                    Messages.Skipped(skipped, $"null or degenerate curve in branch {path}", "sorted"));
 
             // An empty branch keeps its path and comes back empty, so the branches stay
             // lined up with whatever they were paired against upstream.

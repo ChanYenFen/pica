@@ -89,8 +89,7 @@ internal static unsafe class NativeMethods
         int*    outPieceCounts,   // n: pieces produced per input segment; 0 means swallowed whole
         int*    outTotal);        // pieces REQUIRED -- above outCapacity means retry
 
-    // The only export that returns anything: a PIC_* status, where below zero
-    // nothing was written. point_in_curve.cpp lists the codes; PicaCore maps
+    // Returns a PIC_* status, where below zero nothing was written. point_in_curve.cpp lists the codes; PicaCore maps
     // them. Everything here is already in the plane the containment is measured
     // in -- no z appears in the signature, and no Plane either.
     [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "point_in_curve",
@@ -119,7 +118,7 @@ internal static unsafe class NativeMethods
         int*    outIndex);        // n: containing polyline, or -1
 
     // Coverage path: status codes and field numbers are listed in coverage_path.cpp,
-    // and mapped to messages in PicaCore. 2D: rings are x/y in the working plane.
+    // and mapped to messages in CoverageCore. 2D: rings are x/y in the working plane.
     [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "coverage_hatch_region",
                CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     internal static extern int CoverageHatchRegion(

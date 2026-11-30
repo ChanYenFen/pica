@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Grasshopper.Kernel.Types;
 using Rhino.Geometry;
@@ -7,7 +6,7 @@ namespace Pica.Components;
 
 /// <summary>
 /// A planned path together with the line grid it lies on: what Resample On Lattice needs
-/// besides its own steps. Plan Coverage makes one; nothing else should.
+/// besides its own steps. Plan Coverage and Plan Coverage Outside make one; nothing else should.
 /// </summary>
 /// <remarks>
 /// The runs are in the working plane's coordinates, as the native plan returns them, and the
@@ -47,7 +46,7 @@ internal sealed class CoverageGoo : GH_Goo<Coverage>
 
     public override bool IsValid => Value != null;
     public override string TypeName => "Coverage";
-    public override string TypeDescription => "A planned path with the line grid it lies on, from Plan Coverage.";
+    public override string TypeDescription => "A planned path with the line grid it lies on, from Plan Coverage or Plan Coverage Outside.";
 
     public override IGH_Goo Duplicate() => new CoverageGoo(Value);
 

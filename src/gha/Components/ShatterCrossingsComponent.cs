@@ -141,11 +141,8 @@ public sealed class ShatterCrossingsComponent : GH_Component
 
             if (rejected.Count > 0)
             {
-                string listed = string.Join(", ", rejected.Count > 20 ? rejected.GetRange(0, 20) : rejected);
-                if (rejected.Count > 20)
-                    listed += $", … ({rejected.Count - 20} more)";
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error,
-                    $"Branch {path}: {rejected.Count} of {branch.Count} curves are not polylines (index {listed}). " +
+                    $"Branch {path}: {rejected.Count} of {branch.Count} curves are not polylines (index {Messages.Listed(rejected)}). " +
                     "Shatter Crossings handles polylines only, so nothing in this branch was computed.");
                 segmentsOut.EnsurePath(path);
                 countsOut.EnsurePath(path);

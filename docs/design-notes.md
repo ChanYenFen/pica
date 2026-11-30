@@ -702,11 +702,7 @@ their own sections above, under *Verified*.
   row because the bridge used to be under 0.1%; that reason expired with the
   pair loop. Add the row before optimising either side.
 
-- **Coverage path, as of 2026-11-26.**
-  - *Check in Rhino that Divide Curves takes Plan Coverage's output.* The
-    DLL was rebuilt on 2026-11-24 with the portal links, the steps of no
-    length and the sqrt lengths; the steps of no length are what made the
-    curves invalid before.
+- **Coverage path, as of 2026-11-30.**
   - *An 83-cell region takes about 29 s natively on windows-amd64, no kicks,
     down from 56 s (2026-11-25, ad hoc, three runs each, medians; this
     machine's timings vary by up to a third).* Fen's own shape (528
@@ -814,7 +810,8 @@ their own sections above, under *Verified*.
     on reset, input change and removal), inputs changing mid-run, and an
     unconverged path exported unnoticed (output a converged flag). First
     step: the Python search as a stepper, tested chunked against one run.
-  - *Plan Coverage Outside, written 2026-11-27; not yet tried in Rhino.*
+  - *Plan Coverage Outside, written 2026-11-27, tried in Rhino 2026-11-30
+    (darwin-x86_64).*
     What it does and why is Stage 5 under *Coverage path* below. It is
     its own component rather than an option on Plan Coverage, named to
     pair with it; Plan Coverage keeps its name. Its first seven inputs are
@@ -1213,7 +1210,8 @@ node it can reach, usually the same one as before.
 Steps of no length made Plan Coverage's curves invalid in Rhino. They
 came from `shortcut` appending the goal beside a point it coincided
 with, and from fill corners a hair (1e-11) off a grid line on a
-flattened curve. Both are now dropped or merged within `tol`.
+flattened curve. Both are now dropped or merged within `tol`; Divide
+Curves takes the output (checked in Rhino 2026-11-30, darwin-x86_64).
 
 *Which stages are components.* Each stage had its own GHPython component
 while it was being built, so it could be checked in Grasshopper on its
@@ -1336,7 +1334,7 @@ splitting are new. Decided with Fen, 2026-11-24 to 27:
 - *Tests.* `tests/test_coverage_outside.py` checks every plan from the
   definition:
   - every line laid once;
-  - each lead turned by Extend Angle or by a multiple of 5°, under 90°;
+  - each lead turned by Extend Angle or by a multiple of 5°, up to 175°;
   - each lead ending at least the clearance from the region;
   - every other segment at least the clearance from every edge.
 
