@@ -27,3 +27,6 @@ src/gha/obj/
 # Rhino history/lock files
 *.rhl
 *.3dmbak
+
+# Icon source art: kept locally, never committed
+src/gha/Resources/icon_maker.ai
