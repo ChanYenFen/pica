@@ -1,8 +1,17 @@
 # pica
 
-A C++ library of computational geometry and path-ordering algorithms, usable
-from Python or as a [Grasshopper plug-in](src/gha/README.md) for the Rhino CAD
-software.
+A C++ library for large-scale geometry sequencing: it puts tens of thousands
+of curves, points and regions in an order that makes one efficient path, and
+supplies the geometry that ordering needs. Usable from Python or as a
+[Grasshopper plug-in](src/gha/README.md) for the Rhino CAD software.
+
+## Name
+
+*Pica* is the magpie's genus; the Eurasian magpie is *Pica pica*. A magpie
+builds a large domed nest, gathering a great many twigs one at a time and
+fitting each into place until loose pieces become one structure. This library
+does the same with geometry: it takes many scattered pieces and finds the
+order that joins them into one path.
 
 ## Background
 
@@ -25,7 +34,7 @@ a result is always the caller's decision. That is what keeps it testable
 without Rhino, and reusable from any front end.
 
 ```
-  Pica.gha (C#)              pica_core/ (Python)
+  Pica.gha (C#)                 pica_core/ (Python)
   the shipped plug-in           the development interface
   Grasshopper users             tests · benchmarks · CAD scripting
           │                              │
@@ -70,7 +79,7 @@ Two callers, developed and released on different schedules:
 
 ```
 src/
-├── pica_core/                       # pure-numeric core, no Rhino dependency
+├── pica_core/                          # pure-numeric core, no Rhino dependency
 │   ├── native/                         # C++ source + compiled binaries
 │   │   ├── sort_curves.cpp
 │   │   ├── sort_points.cpp             # single-point sibling of sort_curves (no direction/reversal)
@@ -85,7 +94,7 @@ src/
 │   │   ├── nearest_unused.hpp          # greedy's nearest-unplaced-point search, shared by both sorts
 │   │   ├── nanoflann.hpp               # vendored kd-tree (BSD 2-Clause)
 │   │   ├── archive/                    # superseded reference implementations (the windowed 2-opt, measured and removed)
-│   │   └── pica_core.dll            # official .cpp files compiled into one binary (also .dylib / .so per platform)
+│   │   └── pica_core.dll               # official .cpp files compiled into one binary (also .dylib / .so per platform)
 │   ├── native_bridge.py                # ctypes loading + signatures (platform-aware)
 │   ├── geometry_utils.py               # Python-facing wrappers (sort_curves_native, sort_points_native, ...)
 │   ├── coverage_path.py                # region -> cells -> fills -> travels -> ordered stitch path (pure Python, in progress)
@@ -122,7 +131,7 @@ cl /std:c++17 /O2 /LD /EHsc /MT sort_curves.cpp sort_points.cpp redistribute_arc
 
 # macOS
 clang++ -std=c++17 -O2 -ffp-contract=off -shared -fPIC -pthread -arch x86_64 -arch arm64 -o pica_core.dylib *.cpp
-lipo -archs pica_core.dylib      # expect: x86_64 arm64
+lipo -archs pica_core.dylib         # expect: x86_64 arm64
 
 # Linux
 g++ -std=c++17 -O2 -ffp-contract=off -shared -fPIC -pthread -o pica_core.so *.cpp

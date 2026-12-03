@@ -72,3 +72,14 @@ jobs:
       # collected via pytest, not run as plain scripts.
       - name: Run tests
         run: python -m pytest tests/ -v
+
+      # The committed pica_core.dll is this one: built by MSVC from the pushed
+      # sources and kept only if the tests above passed on it. Download it from
+      # the run's Artifacts.
+      - name: Upload pica_core.dll
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pica_core-dll
+          path: src/pica_core/native/pica_core.dll
+          if-no-files-found: error
