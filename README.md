@@ -98,6 +98,7 @@ src/
 │   ├── native_bridge.py                # ctypes loading + signatures (platform-aware)
 │   ├── geometry_utils.py               # Python-facing wrappers (sort_curves_native, sort_points_native, ...)
 │   ├── coverage_path.py                # region -> cells -> fills -> travels -> ordered stitch path (pure Python, in progress)
+│   ├── coverage_along.py               # cells and zig-zags along given fill lines, for coverage_path's plan (pure Python)
 │   ├── resample_on_lattice.py          # resample a path onto a staggered lattice (pure Python, the C++ port's reference)
 │   ├── misc.py                         # coordinate <-> flat-buffer marshaling
 │   └── _reload.py                      # dev-mode module unloading for GH hot-reload

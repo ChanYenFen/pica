@@ -906,6 +906,14 @@ their own sections above, under *Verified*.
   layer should convert types, not do the maths), which is still worth admitting
   rather than dressing up.
 
+- **Coverage along given lines, as of 2026-12-04.** See *Coverage along
+  given fill lines*. Open: a warning for holes no row reaches (the cell
+  areas already measure them); how far travel quality falls on strongly
+  bent lines, where the router's straight links between line midpoints
+  can leave the region and fall back to the corner search; whether it
+  earns a C++ port and C# components, which waits on use in Rhino; and the
+  GHPython shells, not yet run in Rhino.
+
 ### Coverage path: fill a region, hide the travel
 
 Started 2026-11-17 on the `coverage-path` branch. The problem comes from
@@ -1411,6 +1419,68 @@ a slightly different length from the one filled. Open.
 there, not how far the search with them is. Whether learning has a role
 is decided by that gap, on regions the DP cannot reach, not before.
 The rest of what is open is under *Still open → Coverage path*.
+
+### Coverage along given fill lines
+
+Added 2026-12-04, `coverage_along.py`. The fill lines are the caller's,
+not a grid: open polylines, in order from one side of the region to the
+other, each pointing either way, possibly bent. `decompose_along` cuts the
+region into cells along them, and `fill_along` links each cell's rows into
+one zig-zag. Both feed `plan` and `plan_outside` unchanged in kind: no
+separate planner. Python only; no C++ port and no C# component yet.
+
+**What a cell is.** Each line clipped to the region gives rows, both ends
+on the boundary. Rows and boundary form a planar graph, and its faces are
+traced. A *band* is a face between exactly two rows of consecutive lines,
+each having that face alone on that side: it joins the two rows in one
+cell, and the zig-zag turns along its two boundary arcs (`sides`). Cells
+are chains of bands, so a cell is the lines one zig-zag can walk without
+leaving the region. Every other face goes to the cell of the one row of
+the lowest line on it, else of the one row of the highest, else is a cell
+with no rows. That puts a cap beyond the first or last line in its cell,
+and the face where a U branches in the bar's cell, the way `decompose`
+cuts it, so the portals still join one cell's last line to the next one's
+first and the router's hops across them still apply.
+
+**Decisions taken with Fen, and why.**
+- *A hole no row reaches is left alone* (Fen's call: lines that do not
+  sweep a hole are the caller's to change, not the algorithm's to patch).
+  It lies inside its cell's outline, with no cut or slit to go round it.
+  The tiling rule therefore holds as it does for `decompose` whenever every
+  hole is swept, and otherwise the areas exceed the region by exactly the
+  unswept holes, which is what a future warning would read. `decompose`
+  never meets the case: its cells are cut at every vertex height. `plan`
+  may route a travel across such a hole (the outline covers it);
+  `plan_outside` keeps clear of it, since `dec.rings` still holds it.
+- *A line that passes through a boundary vertex or touches the boundary is
+  not cut there; a stretch running along the boundary is no row.* Each row
+  is one zig-zag line.
+- *Out of order* means two rows of lines more than one apart facing each
+  other across a face with nothing else on it, or one row with the same
+  line on both sides. A line given in reverse order throughout is not out
+  of order: rows count up from the first line given.
+- *Beyond the spec's refusals*, also refused: a line crossing itself in the
+  region, rows that touch only holes and reach no outer boundary around
+  them, and rows inside a hole that no row reaches. Each leaves no single
+  outline to give a cell.
+
+**What changed in `coverage_path` for it.** A fill line may be a polyline
+(`_line_mid`, `_on_line`, `_foot_on_line`, `_line_ends`), a portal may
+carry its `path`, and `dec.angle` may be None, when a lead takes the
+sweep at its own end (`_end_normal`): the left of the line it ends,
+which `decompose_along` points so the next line lies there. For two-point
+lines every helper returns what the code it replaced did, to the bit, so
+the C++ port and all earlier tests are unaffected (531 passed before and
+after).
+
+**Verified** in `test_coverage_along.py` against the definition on every
+test shape (tiling, each row once, consecutive ids, rows pointing one
+way, sides on the boundary, each walk laid out row by row), with the
+checker itself shown to catch six deliberate breaks (ad hoc), and in
+`test_coverage_outside_along.py` by `test_coverage_outside`'s own check of
+everything `plan_outside` promises. Ad hoc: a 400-vertex circle with a
+hole and 100 bent lines of 221 points decomposes in 1.2 s and plans in
+1.2 s.
 
 ### Clustered sequencing for layered and zoned fabrication
 
