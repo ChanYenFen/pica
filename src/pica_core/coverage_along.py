@@ -195,6 +195,60 @@ def _dedupe(pts, tol):
     return out
 
 
+# --- refusals ----------------------------------------------------------------
+# Each message the cut raises, written in one place: the C++ port sends back
+# what the message names, and geometry_utils writes it with these.
+
+def _curve_short_message(i):
+    return "curves[%d] has fewer than 3 points" % i
+
+
+def _line_short_message(i):
+    return "fill_curves[%d] has fewer than 2 points" % i
+
+
+def _line_closed_message(i):
+    return "fill_curves[%d] is closed; a fill line must be open" % i
+
+
+def _inside_message(i, at_end, end, t, reach):
+    """t None: the way it points never meets the boundary."""
+    return ("fill_curves[%d] %s inside the region at (%.6g, %.6g), %s from the "
+            "boundary the way it points, more than reach (%.6g)"
+            % (i, "ends" if at_end else "starts", end[0], end[1],
+               "never reaching it" if t is None else "%.6g" % t, reach))
+
+
+def _cross_message(i, j, p):
+    if i == j:
+        return "fill_curves[%d] crosses itself inside the region at (%.6g, %.6g)" % (i, p[0], p[1])
+    return ("fill_curves[%d] and fill_curves[%d] cross inside the region at (%.6g, %.6g)"
+            % (min(i, j), max(i, j), p[0], p[1]))
+
+
+def _no_boundary_message(p):
+    return "the fill lines about (%.6g, %.6g) reach no boundary of the region around them" % (p[0], p[1])
+
+
+def _in_hole_message(p):
+    return ("the fill lines about (%.6g, %.6g) lie inside a hole that no fill line reaches"
+            % (p[0], p[1]))
+
+
+def _order_face_message(i, j, p):
+    return ("fill_curves are out of order: fill_curves[%d] and fill_curves[%d] face each other "
+            "across the region near (%.6g, %.6g), with no line between them there"
+            % (min(i, j), max(i, j), p[0], p[1]))
+
+
+def _order_sides_message(i, j):
+    return "fill_curves are out of order: fill_curves[%d] lies on both sides of fill_curves[%d]" % (i, j)
+
+
+_ORDER_RING_MESSAGE = "fill_curves are out of order: their rows close in a ring"
+_OUTLINE_MESSAGE = "internal: a cell's faces do not join into one outline"
+
+
 # --- the lines ---------------------------------------------------------------
 
 def _check_rings(curves):
@@ -202,7 +256,7 @@ def _check_rings(curves):
     for i, ring in enumerate(curves):
         r = _strip_closing(ring)
         if len(r) < 3:
-            raise ValueError("curves[%d] has fewer than 3 points" % i)
+            raise ValueError(_curve_short_message(i))
         rings.append(r)
     return rings
 
@@ -212,9 +266,9 @@ def _check_lines(fill_curves, tol):
     for i, curve in enumerate(fill_curves):
         pts = _dedupe([(float(p[0]), float(p[1])) for p in curve], tol)
         if len(pts) < 2:
-            raise ValueError("fill_curves[%d] has fewer than 2 points" % i)
+            raise ValueError(_line_short_message(i))
         if len(pts) > 2 and _same(pts[0], pts[-1], tol):
-            raise ValueError("fill_curves[%d] is closed; a fill line must be open" % i)
+            raise ValueError(_line_closed_message(i))
         lines.append(pts)
     return lines
 
@@ -231,11 +285,7 @@ def _extend(i, pts, region, reach, tol):
         d = ((end[0] - inner[0]) / L, (end[1] - inner[1]) / L)
         t = region.ray_hit(end, d)
         if t is None or t > reach + tol:
-            raise ValueError(
-                "fill_curves[%d] %s inside the region at (%.6g, %.6g), %s from the "
-                "boundary the way it points, more than reach (%.6g)"
-                % (i, "ends" if at_end else "starts", end[0], end[1],
-                   "never reaching it" if t is None else "%.6g" % t, reach))
+            raise ValueError(_inside_message(i, at_end, end, t, reach))
         hit = (end[0] + t * d[0], end[1] + t * d[1])
         if at_end:
             out.append(hit)
@@ -316,12 +366,7 @@ def _check_crossings(rows, region, tol):
             for p in _contacts(o[6], o[7], s[6], s[7], tol):
                 if region.on_boundary(p):
                     continue
-                ia, ib = rows[o[4]]["line"], rows[s[4]]["line"]
-                if ia == ib:
-                    raise ValueError("fill_curves[%d] crosses itself inside the region at "
-                                     "(%.6g, %.6g)" % (ia, p[0], p[1]))
-                raise ValueError("fill_curves[%d] and fill_curves[%d] cross inside the region "
-                                 "at (%.6g, %.6g)" % (min(ia, ib), max(ia, ib), p[0], p[1]))
+                raise ValueError(_cross_message(rows[o[4]]["line"], rows[s[4]]["line"], p))
         active.append(s)
 
 
@@ -533,15 +578,11 @@ def _cells(rings, rows, graph, tol):
         for loop in loops:
             hole = graph.polygon(loop)
             if any(he[h][3] >= 0 for h in loop):
-                p = hole[0]
-                raise ValueError("the fill lines about (%.6g, %.6g) reach no boundary of the region "
-                                 "around them" % (p[0], p[1]))
+                raise ValueError(_no_boundary_message(hole[0]))
             for g in range(len(outer)):
                 if g != f and _point_in_ring(polys[g][0], hole):
                     if any(he[h][3] >= 0 for h in outer[g]):
-                        p = polys[g][0]
-                        raise ValueError("the fill lines about (%.6g, %.6g) lie inside a hole that "
-                                         "no fill line reaches" % (p[0], p[1]))
+                        raise ValueError(_in_hole_message(polys[g][0]))
                     dropped.add(g)
     faces = [f for f in range(len(outer)) if f not in dropped]
 
@@ -562,10 +603,6 @@ def _cells(rings, rows, graph, tol):
     def line(r):
         return rows[r]["line"]
 
-    def where(f):
-        p = polys[f][0]
-        return "(%.6g, %.6g)" % (p[0], p[1])
-
     # Bands, and the order they check.
     link = {}  # (row, side) -> row across the band
     band_of = {}
@@ -576,9 +613,7 @@ def _cells(rings, rows, graph, tol):
             continue
         (r1, s1), (r2, s2) = sides
         if abs(line(r1) - line(r2)) > 1:
-            raise ValueError("fill_curves are out of order: fill_curves[%d] and fill_curves[%d] "
-                             "face each other across the region near %s, with no line between "
-                             "them there" % (min(line(r1), line(r2)), max(line(r1), line(r2)), where(f)))
+            raise ValueError(_order_face_message(line(r1), line(r2), polys[f][0]))
         if line(r1) == line(r2):
             continue
         if side_faces[(r1, s1)] == [f] and side_faces[(r2, s2)] == [f]:
@@ -587,8 +622,7 @@ def _cells(rings, rows, graph, tol):
             band_of[(r1, r2)] = band_of[(r2, r1)] = f
     for r in range(len(rows)):
         if (r, "L") in link and (r, "R") in link and line(link[(r, "L")]) == line(link[(r, "R")]):
-            raise ValueError("fill_curves are out of order: fill_curves[%d] lies on both sides of "
-                             "fill_curves[%d]" % (line(link[(r, "L")]), line(r)))
+            raise ValueError(_order_sides_message(line(link[(r, "L")]), line(r)))
 
     # Chains of rows joined by bands: the cells with rows.
     chains, seen = [], set()
@@ -605,7 +639,7 @@ def _cells(rings, rows, graph, tol):
             chain.reverse()
         chains.append(chain)
     if len(seen) != len(rows):
-        raise ValueError("fill_curves are out of order: their rows close in a ring")
+        raise ValueError(_ORDER_RING_MESSAGE)
 
     # Each row pointed so that up (toward the next line) is on its left.
     def up_side(r, chain, k):
@@ -718,7 +752,7 @@ def _outline(graph, outer, faces, oriented, tol):
                 loops[i] = b[kb:] + b[:kb] + a[ka:] + a[:ka]
                 break
         else:
-            raise ValueError("internal: a cell's faces do not join into one outline")
+            raise ValueError(_OUTLINE_MESSAGE)
     pts = _dedupe(graph.polygon(loops[0]), tol)
     if len(pts) > 1 and _same(pts[0], pts[-1], tol):
         pts.pop()

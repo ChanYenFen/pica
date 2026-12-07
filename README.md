@@ -73,6 +73,9 @@ Two callers, developed and released on different schedules:
 | `coverage_hatch_region` | cuts a closed region (outer ring plus holes) into monotone cells and lays parallel fill lines across each, linked zig-zag or one-way into one polyline per cell, walkable four ways (**2D only**) | ✅ |
 | `coverage_plan` | one continuous path over the region, no trims: orders the cells, picks each one's walk, and joins them with travels hidden under cells still to come. C++ port of `coverage_path.py`, which stays the reference the tests compare it with (**2D only**) | ✅ |
 | `coverage_plan_outside` | the same with every travel outside the region and at least a clearance from it, each leaving a fill straight on along its last line; every line on the grid. Splits a cell in two only where the path could not otherwise reach it (**2D only**) | ✅ |
+| `coverage_hatch_along` | `coverage_hatch_region` along given fill lines instead of a grid: open polylines, in order, possibly bent. Cuts the region into the runs of lines one zig-zag can walk. C++ port of `coverage_along.py` (**2D only**) | ✅ |
+| `coverage_plan_along` | `coverage_plan` over those cells (**2D only**) | ✅ |
+| `coverage_plan_outside_along` | `coverage_plan_outside` over those cells; each travel leaves a fill straight on from its last line's last segment (**2D only**) | ✅ |
 | `resample_on_lattice` | resamples a path, given as runs, onto a staggered lattice: rows take the lattice's points, joins between rows its columns, free runs (travels) are split evenly by length, and steps under `min_step` are dropped. C++ port of `resample_on_lattice.py` (**2D only**) | ✅ |
 
 ## Layout
@@ -98,7 +101,7 @@ src/
 │   ├── native_bridge.py                # ctypes loading + signatures (platform-aware)
 │   ├── geometry_utils.py               # Python-facing wrappers (sort_curves_native, sort_points_native, ...)
 │   ├── coverage_path.py                # region -> cells -> fills -> travels -> ordered stitch path (pure Python, in progress)
-│   ├── coverage_along.py               # cells and zig-zags along given fill lines, for coverage_path's plan (pure Python)
+│   ├── coverage_along.py               # cells and zig-zags along given fill lines, for coverage_path's plan (pure Python, the C++ port's reference)
 │   ├── resample_on_lattice.py          # resample a path onto a staggered lattice (pure Python, the C++ port's reference)
 │   ├── misc.py                         # coordinate <-> flat-buffer marshaling
 │   └── _reload.py                      # dev-mode module unloading for GH hot-reload

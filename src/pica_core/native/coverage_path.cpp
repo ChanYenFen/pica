@@ -5,15 +5,17 @@
 // Read the Python docstrings for why each step is the way it is; the comments
 // here only note where the port has to take care to match.
 //
-// Three exports: coverage_hatch_region (decompose + fill_cells),
+// Six exports: coverage_hatch_region (decompose + fill_cells),
 // coverage_plan (the whole path: travel graph, order, walks) and
-// coverage_plan_outside (the same with every travel outside the region).
+// coverage_plan_outside (the same with every travel outside the region);
+// and their counterparts along given fill lines (coverage_along.py),
+// coverage_hatch_along, coverage_plan_along, coverage_plan_outside_along.
 // Results come back through a handle, because their sizes are not known
 // before the run: run, read each field, free.
 //
 // The port is in parts under coverage_path/, one stage each, in the
 // Python module's order: common, decompose, fill, travel, router, order,
-// outside.
+// outside; then along, the port of coverage_along.py.
 // This file includes them, is their only includer, and holds what crosses
 // the C boundary: the result handle and the exports.
 
@@ -30,6 +32,7 @@
 #include "coverage_path/router.hpp"
 #include "coverage_path/order.hpp"
 #include "coverage_path/outside.hpp"
+#include "coverage_path/along.hpp"
 
 namespace {
 
@@ -40,7 +43,8 @@ enum Field {
     F_CELL_COUNTS = 0,   // int, per cell: outline vertex count
     F_CELL_POINTS = 1,   // double, x y per outline vertex, cell after cell
     F_LINE_COUNTS = 2,   // int, per cell: fill line count
-    F_LINE_POINTS = 3,   // double, x0 y0 x1 y1 per line (left end, right end)
+    F_LINE_POINTS = 3,   // double, x y per point of each line, line after line (F_LINE_SIZES);
+                         // two points each, left end then right, but along given lines
     F_WALK_COUNTS = 4,   // int, 4 per cell: point count of each walk
     F_WALK_POINTS = 5,   // double, x y per point, walk after walk, cell after cell
     // coverage_plan only:
@@ -55,7 +59,16 @@ enum Field {
     // coverage_plan_outside only:
     F_SPLITS = 14,       // int, 4 per part of a split cell: its index in F_ORDER, cell, first line, line count
     F_STUCK = 15,        // double, only in the result of a CP_ERR_OUTSIDE or CP_ERR_UNREACHABLE: see outside.hpp
-    F_COUNT = 16
+    // every result:
+    F_LINE_SIZES = 16,   // int, per line: its point count (2 unless along given lines)
+    // the along exports only:
+    F_DETAIL = 17,       // double, only in the result of a refusal that names where: see along.hpp
+    F_ROW_IDS = 18,      // int, per line: the fill line it comes from
+    F_SIDE_COUNTS = 19,  // int, 2 per pair of consecutive rows in a cell: left and right vertex counts
+    F_SIDE_POINTS = 20,  // double, x y per side vertex, left then right, pair after pair
+    F_PORTALS = 21,      // int, 3 per portal: cell_a, cell_b, path point count
+    F_PORTAL_POINTS = 22,  // double, x y per point of each portal's path
+    F_COUNT = 23
 };
 
 struct Result {
@@ -66,7 +79,7 @@ struct Result {
 bool is_int_field(int f) {
     return f == F_CELL_COUNTS || f == F_LINE_COUNTS || f == F_WALK_COUNTS || f == F_ORDER ||
            f == F_PIECE_KINDS || f == F_PIECE_COUNTS || f == F_PIECE_PARTS || f == F_PART_COUNTS ||
-           f == F_SPLITS;
+           f == F_SPLITS || f == F_LINE_SIZES || f == F_ROW_IDS || f == F_SIDE_COUNTS || f == F_PORTALS;
 }
 
 void put(std::vector<double>& out, const Pt& p) {
@@ -84,8 +97,9 @@ Result* hatch_result(const Decomposition& dec, const std::vector<Fill>& fills) {
     for (const Fill& f : fills) {
         r->ints[F_LINE_COUNTS].push_back((int)f.lines.size());
         for (const auto& ln : f.lines) {
-            put(r->doubles[F_LINE_POINTS], ln.first);
-            put(r->doubles[F_LINE_POINTS], ln.second);
+            r->ints[F_LINE_SIZES].push_back((int)ln.size());
+            for (const Pt& p : ln)
+                put(r->doubles[F_LINE_POINTS], p);
         }
         for (int d = 0; d < 4; ++d) {
             r->ints[F_WALK_COUNTS].push_back((int)f.walks[d].size());
@@ -118,6 +132,39 @@ void add_plan(Result* r, const PlanOut& p) {
         r->ints[F_SPLITS].insert(r->ints[F_SPLITS].end(), part.begin(), part.end());
 }
 
+// hatch_result, plus what decompose_along adds: each row's line, the
+// sides, and the portals with their paths.
+Result* along_result(const Along& along, const std::vector<Fill>& fills) {
+    Result* r = hatch_result(along.dec, fills);
+    for (const AlongCell& c : along.cells) {
+        r->ints[F_ROW_IDS].insert(r->ints[F_ROW_IDS].end(), c.row_ids.begin(), c.row_ids.end());
+        for (const auto& side : c.sides) {
+            r->ints[F_SIDE_COUNTS].push_back((int)side.first.size());
+            r->ints[F_SIDE_COUNTS].push_back((int)side.second.size());
+            for (const Pt& p : side.first)
+                put(r->doubles[F_SIDE_POINTS], p);
+            for (const Pt& p : side.second)
+                put(r->doubles[F_SIDE_POINTS], p);
+        }
+    }
+    for (const Portal& p : along.dec.portals) {
+        r->ints[F_PORTALS].push_back(p.cell_a);
+        r->ints[F_PORTALS].push_back(p.cell_b);
+        r->ints[F_PORTALS].push_back((int)p.path.size());
+        for (const Pt& q : p.path)
+            put(r->doubles[F_PORTAL_POINTS], q);
+    }
+    return r;
+}
+
+// The refusal's detail, in a result of its own: see coverage_plan_outside.
+int refuse(const AlongError& e, void** out_handle) {
+    Result* r = new Result();
+    r->doubles[F_DETAIL] = e.detail;
+    *out_handle = r;
+    return e.code;
+}
+
 bool read_rings(const double* xy, const int* counts, int num_rings, std::vector<std::vector<Pt>>& rings) {
     if (xy == nullptr || counts == nullptr || num_rings < 1)
         return false;
@@ -129,6 +176,22 @@ bool read_rings(const double* xy, const int* counts, int num_rings, std::vector<
         for (int k = 0; k < counts[i]; ++k, ++at)
             ring.push_back({xy[2 * at], xy[2 * at + 1]});
         rings.push_back(ring);
+    }
+    return true;
+}
+
+// The fill lines: as read_rings, but none at all is fine.
+bool read_lines(const double* xy, const int* counts, int num_lines, std::vector<std::vector<Pt>>& lines) {
+    if (num_lines < 0 || (num_lines > 0 && (xy == nullptr || counts == nullptr)))
+        return false;
+    size_t at = 0;
+    for (int i = 0; i < num_lines; ++i) {
+        if (counts[i] < 0)
+            return false;
+        std::vector<Pt> line;
+        for (int k = 0; k < counts[i]; ++k, ++at)
+            line.push_back({xy[2 * at], xy[2 * at + 1]});
+        lines.push_back(line);
     }
     return true;
 }
@@ -229,6 +292,107 @@ DLL_EXPORT int coverage_plan_outside(const double* ring_xy, const int* ring_coun
         add_plan(r, p);
         *out_handle = r;
         return CP_OK;
+    } catch (const Stuck& e) {
+        Result* r = new Result();
+        r->doubles[F_STUCK] = e.at;
+        *out_handle = r;
+        return e.code;
+    } catch (const Error& e) {
+        return e.code;
+    } catch (...) {
+        return CP_ERR_INTERNAL;
+    }
+}
+
+// Along given fill lines: coverage_along.decompose_along and fill_along.
+//   ring_xy, ring_counts, num_rings  the region, as coverage_hatch_region
+//   line_xy      x y of every fill line's points, line after line
+//   line_counts  point count of each line; num_lines lines, in order from
+//                one side of the region to the other, 0 or more
+//   reach        how far an end inside the region may be carried on, >= 0
+//   tol, out_handle  as coverage_hatch_region
+// The result holds the hatch fields, the lines whole (F_LINE_SIZES), and
+// F_ROW_IDS, F_SIDE_*, F_PORTAL*. A refusal that names where (CP_ERR_LINE_*
+// and the others along.hpp lists with a detail) sets out_handle to a
+// result holding only F_DETAIL, to read and free as any.
+DLL_EXPORT int coverage_hatch_along(const double* ring_xy, const int* ring_counts, int num_rings,
+                                    const double* line_xy, const int* line_counts, int num_lines,
+                                    double reach, double tol, void** out_handle) {
+    if (out_handle == nullptr)
+        return CP_ERR_BAD_ARGUMENT;
+    try {
+        std::vector<std::vector<Pt>> rings, lines;
+        if (!read_rings(ring_xy, ring_counts, num_rings, rings) ||
+            !read_lines(line_xy, line_counts, num_lines, lines))
+            return CP_ERR_BAD_ARGUMENT;
+        Along along = decompose_along(rings, lines, reach, tol);
+        *out_handle = along_result(along, fill_along(along));
+        return CP_OK;
+    } catch (const AlongError& e) {
+        return refuse(e, out_handle);
+    } catch (const Error& e) {
+        return e.code;
+    } catch (...) {
+        return CP_ERR_INTERNAL;
+    }
+}
+
+// coverage_plan along given fill lines: arguments as coverage_hatch_along,
+// then start (nullable) and kicks as coverage_plan.
+DLL_EXPORT int coverage_plan_along(const double* ring_xy, const int* ring_counts, int num_rings,
+                                   const double* line_xy, const int* line_counts, int num_lines,
+                                   double reach, const double* start, int kicks, double tol,
+                                   void** out_handle) {
+    if (out_handle == nullptr)
+        return CP_ERR_BAD_ARGUMENT;
+    try {
+        std::vector<std::vector<Pt>> rings, lines;
+        if (!read_rings(ring_xy, ring_counts, num_rings, rings) ||
+            !read_lines(line_xy, line_counts, num_lines, lines))
+            return CP_ERR_BAD_ARGUMENT;
+        Along along = decompose_along(rings, lines, reach, tol);
+        std::vector<Fill> fills = fill_along(along);
+        Pt s{0.0, 0.0};
+        if (start)
+            s = {start[0], start[1]};
+        PlanOut p = plan(along.dec, fills, start ? &s : nullptr, kicks, tol);
+        Result* r = along_result(along, fills);
+        add_plan(r, p);
+        *out_handle = r;
+        return CP_OK;
+    } catch (const AlongError& e) {
+        return refuse(e, out_handle);
+    } catch (const Error& e) {
+        return e.code;
+    } catch (...) {
+        return CP_ERR_INTERNAL;
+    }
+}
+
+// coverage_plan_outside along given fill lines: arguments as
+// coverage_hatch_along, then clearance, extend_angle, start (not null) and
+// kicks as coverage_plan_outside, whose CP_ERR_OUTSIDE and
+// CP_ERR_UNREACHABLE results it shares.
+DLL_EXPORT int coverage_plan_outside_along(const double* ring_xy, const int* ring_counts, int num_rings,
+                                           const double* line_xy, const int* line_counts, int num_lines,
+                                           double reach, double clearance, double extend_angle,
+                                           const double* start, int kicks, double tol, void** out_handle) {
+    if (out_handle == nullptr || start == nullptr)
+        return CP_ERR_BAD_ARGUMENT;
+    try {
+        std::vector<std::vector<Pt>> rings, lines;
+        if (!read_rings(ring_xy, ring_counts, num_rings, rings) ||
+            !read_lines(line_xy, line_counts, num_lines, lines))
+            return CP_ERR_BAD_ARGUMENT;
+        Along along = decompose_along(rings, lines, reach, tol);
+        std::vector<Fill> fills = fill_along(along);
+        PlanOut p = plan_outside(along.dec, fills, clearance, extend_angle, Pt{start[0], start[1]}, kicks, tol);
+        Result* r = along_result(along, fills);
+        add_plan(r, p);
+        *out_handle = r;
+        return CP_OK;
+    } catch (const AlongError& e) {
+        return refuse(e, out_handle);
     } catch (const Stuck& e) {
         Result* r = new Result();
         r->doubles[F_STUCK] = e.at;

@@ -23,12 +23,14 @@ struct Cell {
 struct Portal {
     int cell_a, cell_b;
     Pt p0, p1;
+    std::vector<Pt> path;  // the stretch of row it lies on (along.hpp); empty: straight p0 p1
 };
 
 struct Decomposition {
     std::vector<Cell> cells;
     std::vector<Portal> portals;
-    double angle;
+    double angle = 0.0;
+    bool has_angle = true;  // false: no sweep direction (along.hpp), the Python's angle None
     std::vector<std::vector<Pt>> rings;
 };
 
@@ -212,7 +214,7 @@ Decomposition decompose(const std::vector<std::vector<Pt>>& rings, double angle,
         dec.cells.push_back(cell);
     }
     for (const PortalRow& p : portal_rows)
-        dec.portals.push_back({p.a, p.b, rotate({p.x0, p.y}, cb, sb), rotate({p.x1, p.y}, cb, sb)});
+        dec.portals.push_back({p.a, p.b, rotate({p.x0, p.y}, cb, sb), rotate({p.x1, p.y}, cb, sb), {}});
     dec.angle = angle;
     return dec;
 }

@@ -910,9 +910,13 @@ their own sections above, under *Verified*.
   given fill lines*. Open: a warning for holes no row reaches (the cell
   areas already measure them); how far travel quality falls on strongly
   bent lines, where the router's straight links between line midpoints
-  can leave the region and fall back to the corner search; whether it
-  earns a C++ port and C# components, which waits on use in Rhino; and the
-  GHPython shells, not yet run in Rhino.
+  can leave the region and fall back to the corner search. The three
+  GHPython shells ran in Rhino on 2026-12-07, once Rhino's Python path no
+  longer put the project's old copy (`geomseq/src`) ahead of `pica/src`:
+  its stale `rhino_utils` lacked `to_polylines`. The C++ port and the
+  three C# components followed the same day (ABI 10); neither has run in
+  Rhino yet, the Windows DLL is CI's to rebuild, and the components
+  borrow their twins' icons until they have their own.
 
 ### Coverage path: fill a region, hide the travel
 
@@ -1427,7 +1431,8 @@ not a grid: open polylines, in order from one side of the region to the
 other, each pointing either way, possibly bent. `decompose_along` cuts the
 region into cells along them, and `fill_along` links each cell's rows into
 one zig-zag. Both feed `plan` and `plan_outside` unchanged in kind: no
-separate planner. Python only; no C++ port and no C# component yet.
+separate planner. Ported to C++ on 2026-12-07 (below); the Python stays
+the reference the port is tested against.
 
 **What a cell is.** Each line clipped to the region gives rows, both ends
 on the boundary. Rows and boundary form a planar graph, and its faces are
@@ -1481,6 +1486,48 @@ checker itself shown to catch six deliberate breaks (ad hoc), and in
 everything `plan_outside` promises. Ad hoc: a 400-vertex circle with a
 hole and 100 bent lines of 221 points decomposes in 1.2 s and plans in
 1.2 s.
+
+**The C++ port** (`coverage_path/along.hpp`, ABI 10) came once the Python
+had run in Rhino and Plan Coverage Outside Along proved slow there, most
+of all at a wide clearance. Before porting, the six components were
+checked to correspond pairwise, and the time measured: in the Python, a
+wider clearance multiplies the cost of each lead and each clearance test
+(`_lead`, `_clear_along`, `_segment_free`), and a clearance no order works
+for spends its time searching for the largest one that would.
+
+Three exports, `coverage_hatch_along`, `coverage_plan_along` and
+`coverage_plan_outside_along`, run `decompose_along` and `fill_along`,
+then the existing `plan` or `plan_outside`, which took polyline lines, a
+portal path and a missing sweep direction as the Python did. Every
+coverage result now carries each line's point count (field 16), and the
+along results their row ids, sides and portals (18-22), so the Python
+wrapper rebuilds the same `Decomposition`. A refusal that says where
+returns the place (field 17), and the message is written by
+`coverage_along`'s own helpers, so Python and C++ cannot drift apart in
+wording. Parity is bit for bit by construction, as for `coverage_path`:
+same loop order and ties, Python's `%`, no `sum()` (3.12 compensates;
+`_line_mid` now adds in a plain loop), `-ffp-contract=off`.
+
+Verified in `test_coverage_along_native.py`: on every test shape, the
+cases the Python tests single out, and a round region with two round
+holes and 39 bent lines, the port gives the same cells, rows, row ids,
+sides, portals, fills, plan and plan outside (kicks included), and every
+refusal word for word. Ad hoc, on that round region (120 vertices, two
+24-vertex holes, 39 lines of 41 points), this Mac:
+
+| | Python | C++ |
+|---|---|---|
+| hatch | 0.086 s | 0.008 s |
+| plan | 0.42 s | 0.021 s |
+| plan outside, clearance 0.2 | 0.77 s | 0.020 s |
+| plan outside, clearance 1.0 | 1.57 s | 0.020 s |
+| plan outside, clearance 1.5 | 1.87 s | 0.019 s |
+
+The C# components (Hatch Along, Plan Coverage Along, Plan Coverage
+Outside Along) mirror their twins' ports with Curves, Fill Curves and
+Reach first and no Coverage output, since there is no line grid to
+resample onto. A fill curve that cannot be flattened refuses them all, as
+a bad ring refuses the region: their order is their meaning.
 
 ### Clustered sequencing for layered and zoned fabrication
 

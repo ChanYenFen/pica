@@ -139,7 +139,7 @@ struct Router {
         for (size_t c = 0; c < dec.cells.size(); ++c) {
             int prev_node = -1;
             for (size_t k = 0; k < fills[c].lines.size(); ++k) {
-                Pt m = mid(fills[c].lines[k].first, fills[c].lines[k].second);
+                Pt m = line_mid(fills[c].lines[k]);
                 if (on_boundary(m))
                     continue;
                 int node = add_node(m);
@@ -171,7 +171,7 @@ struct Router {
         };
         for (const Portal& p : dec.portals) {
             if (last.count(p.cell_a) && first.count(p.cell_b)) {
-                int node = add_node(mid(p.p0, p.p1));
+                int node = add_node(p.path.empty() ? mid(p.p0, p.p1) : line_mid(p.path));
                 anchors.insert(node);
                 int below = link_in(node, p.cell_a, true);
                 int above = link_in(node, p.cell_b, false);
@@ -187,14 +187,15 @@ struct Router {
             if (!last.count(below) || !first.count(above))
                 continue;
             struct Side {
-                std::pair<Pt, Pt> ends, line;
+                const std::vector<Pt>& ends;
+                const std::vector<Pt>& line;
                 int cell;
                 bool from_top;
             };
             Side sides[2] = {{fills[below].lines.back(), fills[above].lines.front(), above, false},
                              {fills[above].lines.front(), fills[below].lines.back(), below, true}};
             for (const Side& s : sides) {
-                const Pt* ends[2] = {&s.ends.first, &s.ends.second};
+                const Pt* ends[2] = {&s.ends.front(), &s.ends.back()};
                 for (const Pt* e : ends) {
                     for (const Pt& q : step_targets(*e, s.line, tol)) {
                         int step = pieces(*e, q);
@@ -272,11 +273,9 @@ struct Router {
                     for (const auto& cl : end_lines) {
                         if (cl.first == (int)c)
                             continue;
-                        const auto& line = fills[cl.first].lines[cl.second];
-                        const Pt& a = line.first;
-                        const Pt& b = line.second;
-                        Pt foot;
-                        if (!foot_on_segment(e, a, b, tol, foot) || dist(e, foot) <= tol)
+                        Pt foot, a, b;
+                        if (!foot_on_line(e, fills[cl.first].lines[cl.second], tol, foot, a, b) ||
+                            dist(e, foot) <= tol)
                             continue;
                         bool above = (b.x - a.x) * (e.y - a.y) - (b.y - a.y) * (e.x - a.x) > 0.0;
                         (above ? down : up).push_back({dist(e, foot), cl.first, cl.second, foot});
@@ -591,7 +590,7 @@ struct Router {
         for (size_t c = 0; c < fills.size(); ++c) {
             const auto& lines = fills[c].lines;
             for (size_t k = 0; k < lines.size(); ++k) {
-                if (!on_segment(p, lines[k].first, lines[k].second, tol))
+                if (!on_line(p, lines[k], tol))
                     continue;
                 if (k == lines.size() - 1) {
                     auto w = ways_up.find((int)c);
@@ -609,8 +608,7 @@ struct Router {
             }
         }
         for (const Mid& m : mids) {
-            const auto& line = fills[m.cell].lines[m.line];
-            if (on_segment(p, line.first, line.second, tol))
+            if (on_line(p, fills[m.cell].lines[m.line], tol))
                 targets.push_back(m.node);
         }
         std::vector<Attachment> out;

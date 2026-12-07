@@ -445,12 +445,16 @@ _COVERAGE_ERRORS = {
     -13: "start must lie outside the region, not in a hole, and at least the clearance from it",
     -14: "no order found keeps every travel outside the region",
     -15: "no order found keeps every travel outside the region",
+    -20: "reach cannot be negative",
+    -30: "fill_curves are out of order: their rows close in a ring",
+    -31: "internal: a cell's faces do not join into one outline",
 }
 
 (_F_CELL_COUNTS, _F_CELL_POINTS, _F_LINE_COUNTS, _F_LINE_POINTS,
  _F_WALK_COUNTS, _F_WALK_POINTS, _F_ORDER, _F_PIECE_KINDS, _F_PIECE_COUNTS,
  _F_PIECE_POINTS, _F_PIECE_VISIBLE, _F_PIECE_PARTS, _F_PART_COUNTS, _F_PART_POINTS,
- _F_SPLITS, _F_STUCK) = range(16)
+ _F_SPLITS, _F_STUCK, _F_LINE_SIZES, _F_DETAIL, _F_ROW_IDS, _F_SIDE_COUNTS,
+ _F_SIDE_POINTS, _F_PORTALS, _F_PORTAL_POINTS) = range(23)
 
 
 def _coverage_check(status):
@@ -495,9 +499,12 @@ def _ring_buffers(rings):
 def _hatch_from(lib, handle, Fill):
     outlines = _split(_result_points(lib, handle, _F_CELL_POINTS),
                       _result_ints(lib, handle, _F_CELL_COUNTS))
-    line_pts = _result_points(lib, handle, _F_LINE_POINTS)
-    lines = _split([(line_pts[i], line_pts[i + 1]) for i in range(0, len(line_pts), 2)],
-                   _result_ints(lib, handle, _F_LINE_COUNTS))
+    line_pts = _split(_result_points(lib, handle, _F_LINE_POINTS),
+                      _result_ints(lib, handle, _F_LINE_SIZES))
+    # Two points as a tuple, as fill_cells gives them; more as a list, as
+    # fill_along does.
+    line_pts = [tuple(ln) if len(ln) == 2 else ln for ln in line_pts]
+    lines = _split(line_pts, _result_ints(lib, handle, _F_LINE_COUNTS))
     walks = _split(_result_points(lib, handle, _F_WALK_POINTS),
                    _result_ints(lib, handle, _F_WALK_COUNTS))
     fills = [Fill(i, walks[4 * i], walks[4 * i + 2], lines[i]) for i in range(len(outlines))]
@@ -603,6 +610,164 @@ def hatch_region_native(rings, spacing, angle=0.0, phase=0.0, link=0, tol=1e-9):
         return _hatch_from(lib, handle, Fill)
     finally:
         lib.coverage_result_free(handle)
+
+
+# --- coverage along given fill lines -----------------------------------------
+# The C++ port of coverage_along.py. A refusal that names where sends back
+# what it names (F_DETAIL), and the message is coverage_along's own.
+
+def _line_buffers(lines):
+    counts = [len(ln) for ln in lines]
+    flat = [float(v) for ln in lines for p in ln for v in (p[0], p[1])]
+    if not lines:
+        return None, None
+    return ((ctypes.c_double * max(len(flat), 1))(*flat),
+            (ctypes.c_int * len(counts))(*counts))
+
+
+def _along_refusal(status, v):
+    try:
+        from . import coverage_along as ca
+    except ImportError:
+        import coverage_along as ca
+    i = int(v[0]) if v else 0
+    if status == -21:
+        return ca._curve_short_message(i)
+    if status == -22:
+        return ca._line_short_message(i)
+    if status == -23:
+        return ca._line_closed_message(i)
+    if status == -24:
+        return ca._inside_message(i, bool(v[1]), (v[2], v[3]), None if v[4] != v[4] else v[4], v[5])
+    if status == -25:
+        return ca._cross_message(i, int(v[1]), (v[2], v[3]))
+    if status == -26:
+        return ca._no_boundary_message((v[0], v[1]))
+    if status == -27:
+        return ca._in_hole_message((v[0], v[1]))
+    if status == -28:
+        return ca._order_face_message(i, int(v[1]), (v[2], v[3]))
+    if status == -29:
+        return ca._order_sides_message(i, int(v[1]))
+    return None
+
+
+def _along_check(lib, status, handle):
+    """Raise for a failed along call, freeing any result it left."""
+    if status == 0:
+        return
+    if handle.value:
+        try:
+            detail = _result_doubles(lib, handle, _F_DETAIL)
+            stuck = _result_doubles(lib, handle, _F_STUCK)
+        finally:
+            lib.coverage_result_free(handle)
+        if status in (-14, -15):
+            try:
+                from .coverage_path import _blocked_message, _unreachable_message
+            except ImportError:
+                from coverage_path import _blocked_message, _unreachable_message
+            if status == -15:
+                raise ValueError(_unreachable_message((stuck[0], stuck[1]), stuck[2]))
+            raise ValueError(_blocked_message((stuck[0], stuck[1]), (stuck[2], stuck[3]), stuck[4]))
+        message = _along_refusal(status, detail)
+        if message is not None:
+            raise ValueError(message)
+    _coverage_check(status)
+
+
+def _along_from(lib, handle, outlines, fills):
+    """The Decomposition decompose_along gives, read from an along result
+    (not freed here), with its fills' lines as its rows."""
+    try:
+        from .coverage_path import Decomposition
+        from .coverage_along import AlongCell, AlongPortal
+    except ImportError:
+        from coverage_path import Decomposition
+        from coverage_along import AlongCell, AlongPortal
+    ids = _result_ints(lib, handle, _F_ROW_IDS)
+    side_counts = _result_ints(lib, handle, _F_SIDE_COUNTS)
+    side_pts = _split(_result_points(lib, handle, _F_SIDE_POINTS), side_counts)
+    sides = [(side_pts[i], side_pts[i + 1]) for i in range(0, len(side_pts), 2)]
+    cells, at_id, at_side = [], 0, 0
+    for outline, f in zip(outlines, fills):
+        n = len(f.lines)
+        f.lines = [list(ln) for ln in f.lines]  # fill_along's lines are lists, two points or more
+        rows = [list(ln) for ln in f.lines]
+        cells.append(AlongCell(outline, rows, ids[at_id:at_id + n],
+                               sides[at_side:at_side + max(0, n - 1)]))
+        at_id += n
+        at_side += max(0, n - 1)
+    flat = _result_ints(lib, handle, _F_PORTALS)
+    paths = _split(_result_points(lib, handle, _F_PORTAL_POINTS), flat[2::3])
+    portals = [AlongPortal(flat[3 * k], flat[3 * k + 1], path[0], path[-1], path)
+               for k, path in enumerate(paths)]
+    return Decomposition(cells, portals, None, None)
+
+
+def hatch_along_native(rings, fill_curves, reach=0.0, tol=1e-9):
+    """coverage_along.decompose_along and fill_along in C++. Returns
+    (dec, fills) as the Python gives them."""
+    try:
+        from .coverage_path import Fill, _strip_closing
+    except ImportError:
+        from coverage_path import Fill, _strip_closing
+    lib = native_bridge.load_dll()
+    xy, ring_counts = _ring_buffers(rings)
+    line_xy, line_counts = _line_buffers(fill_curves)
+    handle = ctypes.c_void_p()
+    status = lib.coverage_hatch_along(xy, ring_counts, len(rings), line_xy, line_counts,
+                                      len(fill_curves), reach, tol, ctypes.byref(handle))
+    _along_check(lib, status, handle)
+    try:
+        outlines, fills = _hatch_from(lib, handle, Fill)
+        dec = _along_from(lib, handle, outlines, fills)
+    finally:
+        lib.coverage_result_free(handle)
+    dec.rings = [_strip_closing(r) for r in rings]
+    return dec, fills
+
+
+def _plan_along(call, rings, fill_curves, args):
+    try:
+        from .coverage_path import FILL, Fill, Piece, Plan, _strip_closing
+    except ImportError:
+        from coverage_path import FILL, Fill, Piece, Plan, _strip_closing
+    lib = native_bridge.load_dll()
+    xy, ring_counts = _ring_buffers(rings)
+    line_xy, line_counts = _line_buffers(fill_curves)
+    handle = ctypes.c_void_p()
+    status = getattr(lib, call)(xy, ring_counts, len(rings), line_xy, line_counts,
+                                len(fill_curves), *(args + [ctypes.byref(handle)]))
+    _along_check(lib, status, handle)
+    try:
+        outlines, fills = _hatch_from(lib, handle, Fill)
+        dec = _along_from(lib, handle, outlines, fills)
+    except Exception:
+        lib.coverage_result_free(handle)
+        raise
+    _, _, plan = _plan_from(lib, handle, FILL, Fill, Piece, Plan)  # frees the result
+    dec.rings = [_strip_closing(r) for r in rings]
+    return dec, fills, plan
+
+
+def plan_coverage_along_native(rings, fill_curves, reach=0.0, start=None, kicks=0, tol=1e-9):
+    """decompose_along, fill_along and coverage_path.plan, in C++. Returns
+    (dec, fills, plan) as the Python gives them."""
+    start_buf = None if start is None else (ctypes.c_double * 2)(float(start[0]), float(start[1]))
+    return _plan_along("coverage_plan_along", rings, fill_curves,
+                       [reach, start_buf, kicks, tol])
+
+
+def plan_coverage_outside_along_native(rings, fill_curves, clearance, reach=0.0, extend_angle=0.0,
+                                       start=(0.0, 0.0), kicks=0, tol=1e-9):
+    """decompose_along, fill_along and coverage_path.plan_outside, in C++.
+    Returns (dec, fills, plan) as plan_coverage_outside_native does."""
+    if start is None:
+        raise ValueError("start must be a point outside the region")
+    start_buf = (ctypes.c_double * 2)(float(start[0]), float(start[1]))
+    return _plan_along("coverage_plan_outside_along", rings, fill_curves,
+                       [reach, clearance, extend_angle, start_buf, kicks, tol])
 
 
 _RESAMPLE_ERRORS = {

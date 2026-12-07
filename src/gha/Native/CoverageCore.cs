@@ -9,8 +9,8 @@ namespace Pica.Native;
 /// <summary>
 /// The coverage path and lattice resampling around <see cref="NativeMethods"/>: Rhino
 /// curves into plane coordinates and back. The C# counterpart of hatch_region_native,
-/// plan_coverage_native, plan_coverage_outside_native and resample_on_lattice_native in
-/// geometry_utils.py.
+/// plan_coverage_native, plan_coverage_outside_native, their three along twins and
+/// resample_on_lattice_native in geometry_utils.py.
 /// </summary>
 /// <remarks>
 /// Everything native is 2D: rings and paths are remapped into the working plane here, and
@@ -25,15 +25,19 @@ internal static class CoverageCore
     private const int FCellCounts = 0, FCellPoints = 1, FLineCounts = 2, FLinePoints = 3,
                       FWalkCounts = 4, FWalkPoints = 5, FPieceKinds = 7,
                       FPieceCounts = 8, FPiecePoints = 9, FPieceVisible = 10,
-                      FPieceParts = 11, FPartCounts = 12, FPartPoints = 13, FSplits = 14, FStuck = 15;
+                      FPieceParts = 11, FPartCounts = 12, FPartPoints = 13, FSplits = 14, FStuck = 15,
+                      FLineSizes = 16, FDetail = 17;
 
     internal sealed class Hatch
     {
         /// <summary>Per cell: its closed outline, first vertex not repeated.</summary>
         public List<Point2d[]> Cells { get; } = new();
 
-        /// <summary>Per cell: its lines, bottom to top, each left end to right end.</summary>
-        public List<(Point2d a, Point2d b)[]> Lines { get; } = new();
+        /// <summary>
+        /// Per cell: its lines, bottom to top. Hatch Region's are two points, left end to right
+        /// end; Hatch Along's are polylines, pointed so that the next line is on their left.
+        /// </summary>
+        public List<Point2d[][]> Lines { get; } = new();
 
         /// <summary>Per cell: its four walks (forward, reverse, mirrored, mirrored reverse).</summary>
         public List<Point2d[][]> Walks { get; } = new();
@@ -98,6 +102,45 @@ internal static class CoverageCore
         return rejected.Count == 0 ? rings : null;
     }
 
+    /// <summary>
+    /// Fill lines in plane coordinates, as open polylines in the order given. A curve that is not
+    /// already a polyline is flattened to within <paramref name="chordTol"/>. Whether one is closed
+    /// is the native side's to judge, with a message that names it.
+    /// </summary>
+    /// <returns>
+    /// Null if any curve is unusable, with <paramref name="rejected"/> saying which and why: their
+    /// order is their meaning, and leaving one out would renumber the rest.
+    /// </returns>
+    public static List<Point2d[]>? Lines(IReadOnlyList<Curve?> curves, Plane plane, double chordTol,
+                                         out List<(int index, string why)> rejected)
+    {
+        rejected = new List<(int, string)>();
+        var lines = new List<Point2d[]>();
+        for (int i = 0; i < curves.Count; i++)
+        {
+            Curve? c = curves[i];
+            string? why = c == null ? "null (not a curve?)" : !c.IsValid ? "invalid" : null;
+            Polyline? pl = c != null && why == null ? PicaCore.Flatten(c, chordTol, out _) : null;
+            if (why == null)
+                why = pl == null ? "could not be flattened"
+                    : pl.Count < 2 ? $"flattened to {pl.Count} vertex"
+                    : null;
+            if (why != null || pl == null)
+            {
+                rejected.Add((i, why ?? "could not be flattened"));
+                continue;
+            }
+            var line = new Point2d[pl.Count];
+            for (int k = 0; k < pl.Count; k++)
+            {
+                Point3d p = plane.RemapToPlaneSpace(pl[k], out Point3d local) ? local : pl[k];
+                line[k] = new Point2d(p.X, p.Y);
+            }
+            lines.Add(line);
+        }
+        return rejected.Count == 0 ? lines : null;
+    }
+
     public static unsafe Hatch HatchRegion(List<Point2d[]> rings, double spacing, double angle, double phase, int link)
     {
         (double[] xy, int[] counts) = Pack(rings);
@@ -158,22 +201,146 @@ internal static class CoverageCore
             status = NativeMethods.CoveragePlanOutside(xp, cp, counts.Length, spacing, angle, phase, link,
                                                        clearance, extendAngle, sp, kicks, Tol, &handle);
         }
-        if ((status == -14 || status == -15) && handle != IntPtr.Zero)
+        Refuse(status, handle);
+        return ReadPlan(handle);
+    }
+
+    /// <summary>
+    /// Cells cut along given fill lines, each with its lines and four walks: the lines as given,
+    /// clipped to the region, every one whole. No order between cells and no travel.
+    /// </summary>
+    public static unsafe Hatch HatchAlong(List<Point2d[]> rings, List<Point2d[]> lines, double reach)
+    {
+        (double[] xy, int[] counts) = Pack(rings);
+        (double[] lxy, int[] lcounts) = Pack(lines);
+        IntPtr handle = IntPtr.Zero;
+        int status;
+        fixed (double* xp = xy)
+        fixed (int* cp = counts)
+        fixed (double* lp = lxy)
+        fixed (int* lc = lcounts)
         {
-            // Where it is stuck comes back in a result of its own.
-            double[] at;
+            status = NativeMethods.CoverageHatchAlong(xp, cp, counts.Length, lp, lc, lcounts.Length, reach, Tol,
+                                                      &handle);
+        }
+        Refuse(status, handle);
+        try
+        {
+            var hatch = new Hatch();
+            ReadHatch(handle, hatch);
+            return hatch;
+        }
+        finally
+        {
+            NativeMethods.CoverageResultFree(handle);
+        }
+    }
+
+    /// <summary>The plan over cells cut along given fill lines, as <see cref="PlanCoverage"/>.</summary>
+    public static unsafe Plan PlanCoverageAlong(List<Point2d[]> rings, List<Point2d[]> lines, double reach,
+                                                Point2d? start, int kicks)
+    {
+        (double[] xy, int[] counts) = Pack(rings);
+        (double[] lxy, int[] lcounts) = Pack(lines);
+        double[] s = start is Point2d p ? new[] { p.X, p.Y } : new double[2];
+        IntPtr handle = IntPtr.Zero;
+        int status;
+        fixed (double* xp = xy)
+        fixed (int* cp = counts)
+        fixed (double* lp = lxy)
+        fixed (int* lc = lcounts)
+        fixed (double* sp = s)
+        {
+            status = NativeMethods.CoveragePlanAlong(xp, cp, counts.Length, lp, lc, lcounts.Length, reach,
+                                                     start.HasValue ? sp : null, kicks, Tol, &handle);
+        }
+        Refuse(status, handle);
+        return ReadPlan(handle);
+    }
+
+    /// <summary>
+    /// The plan over cells cut along given fill lines with every travel outside the region, as
+    /// <see cref="PlanCoverageOutside"/>. With no sweep direction, each travel leaves a fill
+    /// straight on from the last segment of its last line.
+    /// </summary>
+    public static unsafe Plan PlanCoverageOutsideAlong(List<Point2d[]> rings, List<Point2d[]> lines,
+                                                       double reach, double clearance, double extendAngle,
+                                                       Point2d start, int kicks)
+    {
+        (double[] xy, int[] counts) = Pack(rings);
+        (double[] lxy, int[] lcounts) = Pack(lines);
+        double[] s = { start.X, start.Y };
+        IntPtr handle = IntPtr.Zero;
+        int status;
+        fixed (double* xp = xy)
+        fixed (int* cp = counts)
+        fixed (double* lp = lxy)
+        fixed (int* lc = lcounts)
+        fixed (double* sp = s)
+        {
+            status = NativeMethods.CoveragePlanOutsideAlong(xp, cp, counts.Length, lp, lc, lcounts.Length, reach,
+                                                            clearance, extendAngle, sp, kicks, Tol, &handle);
+        }
+        Refuse(status, handle);
+        return ReadPlan(handle);
+    }
+
+    /// <summary>
+    /// Throws for a failed call. A refusal that says where (stuck, or an along refusal) comes
+    /// with a result of its own, read and freed here.
+    /// </summary>
+    private static void Refuse(int status, IntPtr handle)
+    {
+        if (status == 0)
+            return;
+        if (handle != IntPtr.Zero)
+        {
+            double[] stuck, detail;
             try
             {
-                at = Doubles(handle, FStuck);
+                stuck = Doubles(handle, FStuck);
+                detail = Doubles(handle, FDetail);
             }
             finally
             {
                 NativeMethods.CoverageResultFree(handle);
             }
-            throw new ArgumentException(StuckMessage(status, at));
+            if (status == -14 || status == -15)
+                throw new ArgumentException(StuckMessage(status, stuck));
+            throw new ArgumentException(AlongMessage(status, detail));
         }
-        Check(status);
-        return ReadPlan(handle);
+        throw new ArgumentException(status <= -20 ? AlongMessage(status, Array.Empty<double>()) : CoverageMessage(status));
+    }
+
+    // As coverage_along's message helpers, in plane coordinates, with indices into the inputs.
+    private static string AlongMessage(int status, double[] v)
+    {
+        IFormatProvider inv = CultureInfo.InvariantCulture;
+        string G(double x) => x.ToString("G6", inv);
+        string At(int k) => $"({G(v[k])}, {G(v[k + 1])})";
+        int I(int k) => (int)v[k];
+        bool has(int n) => v.Length >= n;
+        return status switch
+        {
+            -20 => "Reach cannot be negative.",
+            -21 when has(1) => $"Curve {I(0)} has fewer than 3 points.",
+            -22 when has(1) => $"Fill curve {I(0)} has fewer than 2 points.",
+            -23 when has(1) => $"Fill curve {I(0)} is closed: a fill line must be open.",
+            -24 when has(6) => $"Fill curve {I(0)} {(v[1] != 0.0 ? "ends" : "starts")} inside the region at {At(2)}, " +
+                               (double.IsNaN(v[4]) ? "never reaching" : G(v[4]) + " from") +
+                               $" the boundary the way it points: more than Reach ({G(v[5])}).",
+            -25 when has(4) => I(0) == I(1)
+                ? $"Fill curve {I(0)} crosses itself inside the region at {At(2)}."
+                : $"Fill curves {I(0)} and {I(1)} cross inside the region at {At(2)}.",
+            -26 when has(2) => $"The fill lines about {At(0)} reach no boundary of the region around them.",
+            -27 when has(2) => $"The fill lines about {At(0)} lie inside a hole that no fill line reaches.",
+            -28 when has(4) => $"Fill curves are out of order: {I(0)} and {I(1)} face each other across the region " +
+                               $"near {At(2)}, with no line between them there.",
+            -29 when has(2) => $"Fill curves are out of order: fill curve {I(0)} lies on both sides of fill curve {I(1)}.",
+            -30 => "Fill curves are out of order: their rows close in a ring.",
+            -31 => "Internal: a cell's faces do not join into one outline.",
+            _ => CoverageMessage(status),
+        };
     }
 
     // As coverage_path._unreachable_message and _blocked_message, in plane coordinates.
@@ -278,14 +445,13 @@ internal static class CoverageCore
     {
         hatch.Cells.AddRange(Split(Points(handle, FCellPoints), Ints(handle, FCellCounts)));
 
-        Point2d[] linePts = Points(handle, FLinePoints);
+        // Every line's points (F_LINE_SIZES), then how many lines each cell has.
+        List<Point2d[]> lines = Split(Points(handle, FLinePoints), Ints(handle, FLineSizes));
         int at = 0;
         foreach (int n in Ints(handle, FLineCounts))
         {
-            var lines = new (Point2d, Point2d)[n];
-            for (int k = 0; k < n; k++, at += 2)
-                lines[k] = (linePts[at], linePts[at + 1]);
-            hatch.Lines.Add(lines);
+            hatch.Lines.Add(lines.GetRange(at, n).ToArray());
+            at += n;
         }
 
         List<Point2d[]> walks = Split(Points(handle, FWalkPoints), Ints(handle, FWalkCounts));

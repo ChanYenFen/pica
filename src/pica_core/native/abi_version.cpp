@@ -29,8 +29,12 @@ extern "C" {
 //    fields, and a wrapper reading them must not load it.
 // 9: coverage_plan_outside added; its result adds field 14, the parts of
 //    the cells it split.
+// 10: coverage_hatch_along, coverage_plan_along and
+//    coverage_plan_outside_along added. Every coverage result gains field 16,
+//    each line's point count; field 3 holds x y per point, which for the
+//    two-point lines of the other exports is laid out as before.
 DLL_EXPORT int pica_abi_version() {
-    return 9;
+    return 10;
 }
 
 } // extern "C"

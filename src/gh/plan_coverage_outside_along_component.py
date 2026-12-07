@@ -1,8 +1,8 @@
 """
 Plan Coverage Outside Along Component for Pica
 GH entry point: one path over a closed region cut along given fill lines, every travel outside
-the region (coverage_along.decompose_along, fill_along, then coverage_path.plan_outside). Pure
-Python; no native twin yet.
+the region (geometry_utils.plan_coverage_outside_along_native: coverage_along.decompose_along,
+fill_along, then coverage_path.plan_outside, in C++).
 """
 
 import math
@@ -24,10 +24,12 @@ from pica_core import _reload
 
 _reload.unload_modules("pica_core.coverage_path")
 _reload.unload_modules("pica_core.coverage_along")
+_reload.unload_modules("pica_core.misc")
+_reload.unload_modules("pica_core.geometry_utils")
 _reload.unload_modules("rhino_utils.plane_rings")
 
-from pica_core.coverage_along import decompose_along, fill_along
-from pica_core.coverage_path import FILL, KICKS, plan_outside
+from pica_core.coverage_path import FILL, KICKS
+from pica_core.geometry_utils import plan_coverage_outside_along_native
 from rhino_utils.plane_rings import resolve_chord_tolerance, to_polylines, to_rings
 
 
@@ -80,9 +82,9 @@ if __name__ == "__main__":
             if point is not None:
                 ok, lp = src_plane.RemapToPlaneSpace(point)
                 origin = (lp.X, lp.Y) if ok else (point.X, point.Y)
-            dec = decompose_along(rings, polylines, reach=stretch)
-            result = plan_outside(dec, fill_along(dec), float(clearance),  # type: ignore
-                                  extend_angle=turn, start=origin, kicks=restarts)
+            _, _, result = plan_coverage_outside_along_native(
+                rings, polylines, float(clearance), reach=stretch,  # type: ignore
+                extend_angle=turn, start=origin, kicks=restarts)
         except (ValueError, NameError, TypeError) as e:
             print("[pica_core] %s" % e)
             result = None

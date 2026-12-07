@@ -1,7 +1,7 @@
 """
 Hatch Along Component for Pica
 GH entry point: cells, lines and per-cell paths over one closed region, cut along given fill
-lines (coverage_along.decompose_along, fill_along). Pure Python; no native twin yet.
+lines (geometry_utils.hatch_along_native: coverage_along.decompose_along and fill_along in C++).
 """
 
 import os
@@ -23,9 +23,11 @@ from pica_core import _reload
 
 _reload.unload_modules("pica_core.coverage_path")
 _reload.unload_modules("pica_core.coverage_along")
+_reload.unload_modules("pica_core.misc")
+_reload.unload_modules("pica_core.geometry_utils")
 _reload.unload_modules("rhino_utils.plane_rings")
 
-from pica_core.coverage_along import decompose_along, fill_along
+from pica_core.geometry_utils import hatch_along_native
 from rhino_utils.plane_rings import resolve_chord_tolerance, to_polylines, to_rings
 
 
@@ -71,8 +73,7 @@ if __name__ == "__main__":
         try:
             if walk not in (0, 1, 2, 3):
                 raise ValueError("direction must be 0, 1, 2 or 3")
-            dec = decompose_along(rings, polylines, reach=stretch)
-            fills = fill_along(dec)
+            dec, fills = hatch_along_native(rings, polylines, reach=stretch)
         except (ValueError, NameError, TypeError) as e:
             print("[pica_core] %s" % e)
             dec = None

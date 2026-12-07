@@ -140,8 +140,8 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
         {
             var branch = new GH_Path(c);
             lines.EnsurePath(branch);
-            foreach ((Point2d a, Point2d b) in hatch.Lines[c])
-                lines.Add(new LineCurve(At(a), At(b)), branch);
+            foreach (Point2d[] line in hatch.Lines[c])
+                lines.Add(new LineCurve(At(line[0]), At(line[line.Length - 1])), branch);
             Point2d[] walk = hatch.Walks[c][direction];
             paths.Add(walk.Length > 1 ? new PolylineCurve(walk.Select(At)) : null);
         }

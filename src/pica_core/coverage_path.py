@@ -764,7 +764,10 @@ def _line_mid(line):
     if len(line) == 2:
         return _mid(line[0], line[1])
     lengths = [_dist(a, b) for a, b in zip(line, line[1:])]
-    half = 0.5 * sum(lengths)
+    total = 0.0
+    for L in lengths:  # not sum(): from 3.12 it compensates, and the C++ adds plainly
+        total += L
+    half = 0.5 * total
     for (a, b), L in zip(zip(line, line[1:]), lengths):
         if half <= L and L > 0.0:
             t = half / L

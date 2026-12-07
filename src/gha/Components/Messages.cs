@@ -28,6 +28,12 @@ internal static class Messages
            Listed(rejected.Select(r => $"{r.index} {r.why}").ToList(), "; ") +
            ". One region is one input, so nothing was computed.";
 
+    /// <summary>Why fill curves were refused, from <see cref="Native.CoverageCore.Lines"/>.</summary>
+    public static string BadLines(IReadOnlyList<(int index, string why)> rejected)
+        => "Unusable fill curve(s), by input index: " +
+           Listed(rejected.Select(r => $"{r.index} {r.why}").ToList(), "; ") +
+           ". Their order is their meaning, so nothing was computed.";
+
     /// <summary>
     /// Text for an input larger than any measured one. Post it as a Remark, not a
     /// Warning: nothing is wrong.
