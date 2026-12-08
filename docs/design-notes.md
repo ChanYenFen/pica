@@ -914,9 +914,9 @@ their own sections above, under *Verified*.
   GHPython shells ran in Rhino on 2026-12-07, once Rhino's Python path no
   longer put the project's old copy (`geomseq/src`) ahead of `pica/src`:
   its stale `rhino_utils` lacked `to_polylines`. The C++ port and the
-  three C# components followed the same day (ABI 10); neither has run in
-  Rhino yet, the Windows DLL is CI's to rebuild, and the components
-  borrow their twins' icons until they have their own.
+  three C# components followed the same day (ABI 10), and the three
+  components ran in Rhino on 2026-12-08 (macOS). Still open: their own
+  icons (they borrow their twins').
 
 ### Coverage path: fill a region, hide the travel
 
