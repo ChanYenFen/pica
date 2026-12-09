@@ -164,6 +164,53 @@ internal static unsafe class NativeMethods
         double  tol,
         IntPtr* outHandle);
 
+    // Coverage along given fill lines: the region's rings, then the fill lines as
+    // polylines, x,y per point, line after line, in the order they are given.
+    [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "coverage_hatch_along",
+               CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern int CoverageHatchAlong(
+        double* ringXy,
+        int*    ringCounts,
+        int     numRings,
+        double* lineXy,
+        int*    lineCounts,       // numLines
+        int     numLines,
+        double  reach,
+        double  tol,
+        IntPtr* outHandle);
+
+    [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "coverage_plan_along",
+               CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern int CoveragePlanAlong(
+        double* ringXy,
+        int*    ringCounts,
+        int     numRings,
+        double* lineXy,
+        int*    lineCounts,
+        int     numLines,
+        double  reach,
+        double* start,            // x,y; null lets the plan pick
+        int     kicks,
+        double  tol,
+        IntPtr* outHandle);
+
+    [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "coverage_plan_outside_along",
+               CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern int CoveragePlanOutsideAlong(
+        double* ringXy,
+        int*    ringCounts,
+        int     numRings,
+        double* lineXy,
+        int*    lineCounts,
+        int     numLines,
+        double  reach,
+        double  clearance,
+        double  extendAngle,
+        double* start,            // x,y, outside the region
+        int     kicks,
+        double  tol,
+        IntPtr* outHandle);
+
     [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "coverage_result_size",
                CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     internal static extern int CoverageResultSize(IntPtr handle, int field);

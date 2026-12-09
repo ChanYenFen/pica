@@ -10,7 +10,8 @@ namespace Pica.Components;
 
 /// <summary>
 /// The inputs Plan Coverage and Plan Coverage Outside share: their first seven, in the same
-/// order, and the hidden two. Hatch Region shares the ring reading.
+/// order, and the hidden two. Hatch Region shares the ring reading, and the along components
+/// (<see cref="AlongInputs"/>) the ring and line reading and the hidden two.
 /// </summary>
 internal sealed class CoverageInputs
 {
@@ -53,7 +54,10 @@ internal sealed class CoverageInputs
         int link = 0;
         Plane plane = Plane.WorldXY;
         if (!da.GetData(1, ref spacing))
+        {
+            c.AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, Messages.NotConnected("Spacing"));
             return null;
+        }
         da.GetData(2, ref angle);
         da.GetData(3, ref phase);
         da.GetData(4, ref link);
@@ -101,4 +105,24 @@ internal sealed class CoverageInputs
             c.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, Messages.BadRings(rejected));
         return rings;
     }
+
+    /// <summary>
+    /// Fill lines in the plane, in the order given, flattened by the hidden Chord Tolerance. Their
+    /// order is their meaning: a bad one refuses them all, with an error on the component.
+    /// </summary>
+    public static List<Point2d[]>? ReadLines(GH_Component c, IGH_DataAccess da,
+                                             IReadOnlyList<Curve?> curves, Plane plane)
+    {
+        double chordTol = OptionalInputs.Read(c, da, ChordName, 0.0);
+        if (!ChordTolerance.TryResolve(c, ref chordTol))
+            return null;
+
+        List<Point2d[]>? lines = CoverageCore.Lines(curves, plane, chordTol, out var rejected);
+        if (lines == null)
+            c.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, Messages.BadLines(rejected));
+        return lines;
+    }
+
+    /// <summary>The hidden Kicks input: 0 when absent.</summary>
+    public static int ReadKicks(GH_Component c, IGH_DataAccess da) => OptionalInputs.Read(c, da, KicksName, 0);
 }

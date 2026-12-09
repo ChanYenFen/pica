@@ -126,7 +126,7 @@ bool capsule_span(const Pt& p, const Pt& w, const Pt& a, const Pt& b, double r, 
 }
 
 Fill make_fill(int cell, const std::vector<Pt>& forward, const std::vector<Pt>& mirrored,
-               const std::vector<std::pair<Pt, Pt>>& lines) {
+               const std::vector<std::vector<Pt>>& lines) {
     Fill f;
     f.cell = cell;
     f.walks[0] = forward;
@@ -135,6 +135,29 @@ Fill make_fill(int cell, const std::vector<Pt>& forward, const std::vector<Pt>& 
     f.walks[3].assign(mirrored.rbegin(), mirrored.rend());
     f.lines = lines;
     return f;
+}
+
+// _end_normal: the sweep at a walk's end where the decomposition has none
+// (along.hpp): the unit normal on the left of the first or last line, which
+// ends there, in the line's own direction; the left of u if none does.
+Pt end_normal(const Fill& fill, const Pt& end, const Pt& u) {
+    const std::vector<Pt>* two[2] = {&fill.lines.front(), &fill.lines.back()};
+    for (const std::vector<Pt>* line : two) {
+        Pt a, b;
+        if (end == line->back()) {
+            a = (*line)[line->size() - 2];
+            b = line->back();
+        } else if (end == line->front()) {
+            a = (*line)[0];
+            b = (*line)[1];
+        } else {
+            continue;
+        }
+        double L = dist(a, b);
+        if (L > 0.0)
+            return {-(b.y - a.y) / L, (b.x - a.x) / L};
+    }
+    return {-u.y, u.x};
 }
 
 // _OutsideRouter. Unreachable is an infinite distance where the Python has
@@ -156,7 +179,8 @@ struct OutsideRouter {
     std::vector<std::vector<std::pair<int, double>>> adj;
     std::map<Pt, int, PtLess> node;
     int shut = 0;
-    Pt nrm, turn;
+    Pt nrm{0.0, 0.0}, turn;
+    bool has_nrm = true;
     std::vector<Pt> turns;  // (cos, sin) of k * LEAD_STEP
     std::vector<int> comp;
     std::vector<double> hole;
@@ -178,7 +202,10 @@ struct OutsideRouter {
                 edges.push_back({r[i], r[(i + 1) % r.size()]});
         seen.assign(edges.size(), 0);
         grid_edges();
-        nrm = {-sin_alone(dec.angle), cos_alone(dec.angle)};
+        // No sweep direction (along.hpp): each lead finds its own.
+        has_nrm = dec.has_angle;
+        if (has_nrm)
+            nrm = {-sin_alone(dec.angle), cos_alone(dec.angle)};
         turn = {cos_alone(extend_angle), sin_alone(extend_angle)};
         int m = (int)std::ceil(PI / LEAD_STEP - 1e-9);
         for (int k = 1; k < m; ++k)
@@ -273,10 +300,15 @@ struct OutsideRouter {
         ux = ux / L;
         uy = uy / L;
         double s = 1.0;
-        if (fill.lines.size() > 1) {
+        Pt nrm = this->nrm;
+        if (!has_nrm) {
+            nrm = end_normal(fill, end, {ux, uy});
+            if (fill.lines.size() > 1 && (end == fill.lines.front().front() || end == fill.lines.front().back()))
+                s = -1.0;
+        } else if (fill.lines.size() > 1) {
             double y = end.x * nrm.x + end.y * nrm.y;
-            double y0 = fill.lines.front().first.x * nrm.x + fill.lines.front().first.y * nrm.y;
-            double y1 = fill.lines.back().first.x * nrm.x + fill.lines.back().first.y * nrm.y;
+            double y0 = fill.lines.front().front().x * nrm.x + fill.lines.front().front().y * nrm.y;
+            double y1 = fill.lines.back().front().x * nrm.x + fill.lines.back().front().y * nrm.y;
             s = std::fabs(y - y0) <= std::fabs(y - y1) ? -1.0 : 1.0;
         }
         double ax = s * nrm.x, ay = s * nrm.y;
@@ -612,10 +644,10 @@ bool enterable(const OutsideRouter& router, const Fill& fill, const std::vector<
 // _split_fill: lines before k and from k on, cut from the forward and
 // mirrored walks.
 std::pair<Fill, Fill> split_fill(const Fill& fill, size_t k) {
-    const Pt& left_prev = fill.lines[k - 1].first;
-    const Pt& right_prev = fill.lines[k - 1].second;
-    const Pt& left = fill.lines[k].first;
-    const Pt& right = fill.lines[k].second;
+    const Pt& left_prev = fill.lines[k - 1].front();
+    const Pt& right_prev = fill.lines[k - 1].back();
+    const Pt& left = fill.lines[k].front();
+    const Pt& right = fill.lines[k].back();
     std::vector<Pt> heads[2], tails[2];
     const int dirs[2] = {0, 2};
     for (int h = 0; h < 2; ++h) {
@@ -628,8 +660,8 @@ std::pair<Fill, Fill> split_fill(const Fill& fill, size_t k) {
     }
     if (tails[0].front() != left)
         std::swap(tails[0], tails[1]);
-    std::vector<std::pair<Pt, Pt>> lo(fill.lines.begin(), fill.lines.begin() + k);
-    std::vector<std::pair<Pt, Pt>> hi(fill.lines.begin() + k, fill.lines.end());
+    std::vector<std::vector<Pt>> lo(fill.lines.begin(), fill.lines.begin() + k);
+    std::vector<std::vector<Pt>> hi(fill.lines.begin() + k, fill.lines.end());
     return {make_fill(fill.cell, heads[0], heads[1], lo), make_fill(fill.cell, tails[0], tails[1], hi)};
 }
 
@@ -845,8 +877,7 @@ PlanOut plan_outside(const Decomposition& dec, const std::vector<Fill>& hatch, d
     int stuck = unreachable(router, fills, todo, start);
     if (stuck >= 0) {
         double limit = workable_clearance(dec, hatch, cells_todo, clearance, extend_angle, start, tol);
-        const auto& line = fills[stuck].lines[fills[stuck].lines.size() / 2];  // _middle
-        Pt m = mid(line.first, line.second);
+        Pt m = line_mid(fills[stuck].lines[fills[stuck].lines.size() / 2]);  // _middle
         throw Stuck{CP_ERR_UNREACHABLE, {m.x, m.y, limit}};
     }
     std::vector<int> cells = seed_outside(router, fills, todo, start);

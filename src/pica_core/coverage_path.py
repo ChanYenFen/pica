@@ -750,15 +750,69 @@ def _mid(a, b):
     return (0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]))
 
 
+# A fill line is a polyline: two points as fill_cells lays it, more where
+# the lines were given (coverage_along). Each helper below gives, for two
+# points, exactly what the two-point code it replaced gave, to the bit, so
+# the C++ port still matches.
+
+def _line_ends(line):
+    return line[0], line[-1]
+
+
+def _line_mid(line):
+    """The point halfway along the line."""
+    if len(line) == 2:
+        return _mid(line[0], line[1])
+    lengths = [_dist(a, b) for a, b in zip(line, line[1:])]
+    total = 0.0
+    for L in lengths:  # not sum(): from 3.12 it compensates, and the C++ adds plainly
+        total += L
+    half = 0.5 * total
+    for (a, b), L in zip(zip(line, line[1:]), lengths):
+        if half <= L and L > 0.0:
+            t = half / L
+            return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+        half -= L
+    return line[-1]
+
+
+def _portal_mid(p):
+    """A portal's middle: along its `path` where it has one (a portal on a
+    given fill line, which may bend), else between its ends."""
+    path = getattr(p, "path", None)
+    return _mid(p.p0, p.p1) if path is None else _line_mid(path)
+
+
+def _on_line(p, line, tol):
+    if len(line) == 2:
+        return _on_segment(p, line[0], line[1], tol)
+    return any(_on_segment(p, a, b, tol) for a, b in zip(line, line[1:]))
+
+
+def _foot_on_line(p, line, tol):
+    """(foot, a, b): the nearest foot of a perpendicular from p onto the
+    line, and the segment ab it falls on; None when none falls on it."""
+    if len(line) == 2:
+        foot = _foot_on_segment(p, line[0], line[1], tol)
+        return None if foot is None else (foot, line[0], line[1])
+    best = None
+    for a, b in zip(line, line[1:]):
+        foot = _foot_on_segment(p, a, b, tol)
+        if foot is not None and (best is None or _dist(p, foot) < _dist(p, best[0])):
+            best = (foot, a, b)
+    return best
+
+
 def _step_targets(e, line, tol):
     """Where a step from e across to line may land: the foot of the
     perpendicular, then the foot moved toward the line's middle by the
     step's own length (a 45 degree step). Empty when e is not over line."""
-    foot = _foot_on_segment(e, line[0], line[1], tol)
-    if foot is None:
+    found = _foot_on_line(e, line, tol)
+    if found is None:
         return []
+    foot = found[0]
     gap = _dist(e, foot)
-    m = _mid(*line)
+    m = _line_mid(line)
     toward = _dist(foot, m)
     if gap <= tol or toward <= tol:
         return [foot]
@@ -919,8 +973,8 @@ class _Router(object):
         self._anchors = set()  # nodes the contraction must keep
         for c in range(len(dec.cells)):
             prev_node = None
-            for k, (a, b) in enumerate(fills[c].lines):
-                m = _mid(a, b)
+            for k, line in enumerate(fills[c].lines):
+                m = _line_mid(line)
                 if on_boundary(m):
                     continue
                 node = self._add_node(m)
@@ -952,7 +1006,7 @@ class _Router(object):
         self.ways_up, self.ways_down = {}, {}
         for p in dec.portals:
             if p.cell_a in last and p.cell_b in first:
-                node = self._add_node(_mid(p.p0, p.p1))
+                node = self._add_node(_portal_mid(p))
                 self._anchors.add(node)
                 below = link_in(node, p.cell_a, True)
                 above = link_in(node, p.cell_b, False)
@@ -978,7 +1032,7 @@ class _Router(object):
                 continue
             for ends, line, cell, from_top in ((fills[below].lines[-1], fills[above].lines[0], above, False),
                                                (fills[above].lines[0], fills[below].lines[-1], below, True)):
-                for e in ends:
+                for e in _line_ends(ends):
                     for q in _step_targets(e, line, tol):
                         step = self.pieces(e, q)
                         if step is None:
@@ -1028,10 +1082,10 @@ class _Router(object):
                 for c2, k in end_lines:
                     if c2 == c:
                         continue
-                    a, b = fills[c2].lines[k]
-                    foot = _foot_on_segment(e, a, b, tol)
-                    if foot is None or _dist(e, foot) <= tol:
+                    found = _foot_on_line(e, fills[c2].lines[k], tol)
+                    if found is None or _dist(e, found[0]) <= tol:
                         continue
+                    foot, a, b = found
                     above = (b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]) > 0.0
                     (down if above else up).append((_dist(e, foot), c2, k, foot))
                 for side in (down, up):
@@ -1240,8 +1294,8 @@ class _Router(object):
         targets = list(self.hops.get(p, []))
         targets.extend(self.drops.get(p, []))
         for c, f in enumerate(self.fills):
-            for k, (a, b) in enumerate(f.lines):
-                if not _on_segment(p, a, b, self.tol):
+            for k, line in enumerate(f.lines):
+                if not _on_line(p, line, self.tol):
                     continue
                 if k == len(f.lines) - 1:
                     targets.extend(self.ways_up.get(c, []))
@@ -1249,8 +1303,7 @@ class _Router(object):
                     targets.extend(self.ways_down.get(c, []))
                 targets.extend(self._line_feet.get((c, k), []))
         for node, c, k in self.mids:
-            a, b = self.fills[c].lines[k]
-            if _on_segment(p, a, b, self.tol):
+            if _on_line(p, self.fills[c].lines[k], self.tol):
                 targets.append(node)
         out = []
         for node in dict.fromkeys(targets):
@@ -2206,7 +2259,8 @@ class _OutsideRouter(object):
         self._node = {}
         self.shut = 0
         self._clearance = clearance
-        self._nrm = (-math.sin(dec.angle), math.cos(dec.angle))
+        # No sweep direction (coverage_along): each lead finds its own.
+        self._nrm = None if dec.angle is None else (-math.sin(dec.angle), math.cos(dec.angle))
         self._turn = (math.cos(extend_angle), math.sin(extend_angle))
         self._turns = [(math.cos(k * LEAD_STEP), math.sin(k * LEAD_STEP))
                        for k in range(1, int(math.ceil(math.pi / LEAD_STEP - 1e-9)))]
@@ -2280,13 +2334,18 @@ class _OutsideRouter(object):
         equal ones, smaller turns first, away from the other lines before
         toward them. Turns past a right angle are for a line ending near a
         hole's sharp tip, whose only way out is up the hole. A cell of one
-        line counts +sweep as away."""
+        line counts +sweep as away. With no sweep direction (dec.angle
+        None), the sweep is taken at the end itself (_end_normal)."""
         nrm, turn, clearance = self._nrm, self._turn, self._clearance
         ux, uy = end[0] - inner[0], end[1] - inner[1]
         L = _norm(ux, uy)
         ux, uy = ux / L, uy / L
         s = 1.0
-        if len(fill.lines) > 1:
+        if nrm is None:
+            nrm = _end_normal(fill, end, (ux, uy))
+            if len(fill.lines) > 1 and end in _line_ends(fill.lines[0]):
+                s = -1.0
+        elif len(fill.lines) > 1:
             y = end[0] * nrm[0] + end[1] * nrm[1]
             y0 = fill.lines[0][0][0] * nrm[0] + fill.lines[0][0][1] * nrm[1]
             y1 = fill.lines[-1][0][0] * nrm[0] + fill.lines[-1][0][1] * nrm[1]
@@ -2689,9 +2748,28 @@ def _first_blocked(router, fills, cells, walks, start):
     return None
 
 
+def _end_normal(fill, end, u):
+    """The sweep at a walk's end, for a decomposition without one
+    (coverage_along): the unit normal on the left of the first or last
+    line, which ends there, taken in the line's own direction, which
+    coverage_along points so that the cell's later lines lie on its left.
+    The left of u, the way the lead runs on, if no line ends there."""
+    for line in (fill.lines[0], fill.lines[-1]):
+        if end == line[-1]:
+            a, b = line[-2], line[-1]
+        elif end == line[0]:
+            a, b = line[0], line[1]
+        else:
+            continue
+        L = _dist(a, b)
+        if L > 0.0:
+            return (-(b[1] - a[1]) / L, (b[0] - a[0]) / L)
+    return (-u[1], u[0])
+
+
 def _middle(fill):
     """A point in the cell: the middle of its middle line."""
-    return _mid(*fill.lines[len(fill.lines) // 2])
+    return _line_mid(fill.lines[len(fill.lines) // 2])
 
 
 def _hint(limit):
@@ -2732,8 +2810,8 @@ def _split_fill(fill, k):
     walks: the forward and mirrored walks cut after line k - 1 and before
     line k. The second part's forward walk is whichever cut piece starts
     at line k's left end."""
-    left_prev, right_prev = fill.lines[k - 1]
-    left, right = fill.lines[k]
+    left_prev, right_prev = _line_ends(fill.lines[k - 1])
+    left, right = _line_ends(fill.lines[k])
     heads, tails = [], []
     for walk in (fill.walks[FORWARD], fill.walks[MIRRORED]):
         end = max(walk.index(left_prev), walk.index(right_prev))

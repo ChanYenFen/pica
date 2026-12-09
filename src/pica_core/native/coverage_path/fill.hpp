@@ -18,7 +18,7 @@ struct Line {
 struct Fill {
     int cell;
     std::vector<Pt> walks[4];                // input frame
-    std::vector<std::pair<Pt, Pt>> lines;    // input frame, (left end, right end)
+    std::vector<std::vector<Pt>> lines;      // input frame, polylines; fill_cells' have two points
 };
 
 // The cell's x-interval on scanline y; false where the cell does not reach.
@@ -266,7 +266,7 @@ std::vector<Fill> fill_cells(const Decomposition& dec, double spacing, double ph
         f.walks[1].assign(f.walks[0].rbegin(), f.walks[0].rend());
         f.walks[3].assign(f.walks[2].rbegin(), f.walks[2].rend());
         for (const Line& ln : lines)
-            f.lines.push_back({rotate({ln.xl, ln.y}, cb, sb), rotate({ln.xr, ln.y}, cb, sb)});
+            f.lines.push_back(std::vector<Pt>{rotate({ln.xl, ln.y}, cb, sb), rotate({ln.xr, ln.y}, cb, sb)});
         fills.push_back(f);
     }
     return fills;

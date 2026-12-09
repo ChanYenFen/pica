@@ -28,12 +28,24 @@ internal static class Messages
            Listed(rejected.Select(r => $"{r.index} {r.why}").ToList(), "; ") +
            ". One region is one input, so nothing was computed.";
 
+    /// <summary>Why fill curves were refused, from <see cref="Native.CoverageCore.Lines"/>.</summary>
+    public static string BadLines(IReadOnlyList<(int index, string why)> rejected)
+        => "Unusable fill curve(s), by input index: " +
+           Listed(rejected.Select(r => $"{r.index} {r.why}").ToList(), "; ") +
+           ". Their order is their meaning, so nothing was computed.";
+
     /// <summary>
     /// Text for an input larger than any measured one. Post it as a Remark, not a
     /// Warning: nothing is wrong.
     /// </summary>
     public static string AboveTestedLimit(int n, string items, int limit)
         => $"{n:N0} {items} is above the largest measured input ({limit:N0}); timing beyond it is untested.";
+
+    /// <summary>
+    /// A Remark for an input left unconnected. Such inputs are Optional, so that an empty
+    /// component stays grey instead of Grasshopper's own yellow warning.
+    /// </summary>
+    public static string NotConnected(string input) => $"Connect {input} to compute.";
 
     public const string LoadFailedPrefix = "pica_core native call failed: ";
 }

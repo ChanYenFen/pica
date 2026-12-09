@@ -541,7 +541,11 @@ fails if the three disagree. What it cannot catch is a signature changed
   list arrives as the origin, so a skipped point would silently become a real one.
 - **The list inputs are `Optional`.** Otherwise Grasshopper emits its own
   missing-input warning and never calls `SolveInstance`, so the empty-input Remark
-  could not happen.
+  could not happen. Since 2026-12-09 the same holds for an item input with no
+  default (Spacing, Clearance, Step): Fen did not want a component with
+  nothing connected to turn yellow. Unconnected, it gives a Remark naming
+  the input, read after the curves so an empty component says only that it
+  has no curves.
 - **The "tested limit" notices are measured.** Each is a Remark, raised per
   branch, above the largest n in a committed run: 64,000 points
   (`baseline-windows-amd64-20260915-heavy`) and 50,000 curves
@@ -906,6 +910,18 @@ their own sections above, under *Verified*.
   layer should convert types, not do the maths), which is still worth admitting
   rather than dressing up.
 
+- **Coverage along given lines, as of 2026-12-04.** See *Coverage along
+  given fill lines*. Open: a warning for holes no row reaches (the cell
+  areas already measure them); how far travel quality falls on strongly
+  bent lines, where the router's straight links between line midpoints
+  can leave the region and fall back to the corner search. The three
+  GHPython shells ran in Rhino on 2026-12-07, once Rhino's Python path no
+  longer put the project's old copy (`geomseq/src`) ahead of `pica/src`:
+  its stale `rhino_utils` lacked `to_polylines`. The C++ port and the
+  three C# components followed the same day (ABI 10), and the three
+  components ran in Rhino on 2026-12-08 (macOS), and got their own icons
+  on 2026-12-09.
+
 ### Coverage path: fill a region, hide the travel
 
 Started 2026-11-17 on the `coverage-path` branch. The problem comes from
@@ -1221,13 +1237,22 @@ produces:
 | Component | Tab | Row | What it does |
 |---|---|---|---|
 | Plan Coverage | Path | secondary | region to one continuous path; beside the waypoint builders, which join separate curves |
-| Resample On Lattice | Division | secondary | lines to points, beside Divide Curves and Sample Curve Points |
+| Resample On Lattice | Path | tertiary | a planned path to its points, in order; after the planners it takes from |
 | Hatch Region | Division | tertiary | region to lines; the first region-level component, its own row |
 
 The tab was called Travel until 2026-11-27. Fen renamed it Path, because
 the four components in it join pieces into one path, and Plan Coverage's
 path includes the fills, not only the travel between them. Saved files are
 unaffected: they find components by GUID, and the tab name is no contract.
+
+Resample On Lattice moved from Division to Path on 2026-12-09, Fen's call.
+It sat beside Divide Curves and Sample Curve Points because it too turns
+lines into points, but by the tabs' own rule (the tab of what a component
+hands on) it hands on a path: its input is a planned path, already in
+order, and its points need no sorting. In Division it stood a stage
+before its own input. It is the Path tab's third row, after the
+planners; only the two that have a line grid (not the along ones) give
+it a coverage.
 
 The Decompose Region, Fill Cells and Travel Cells components were removed;
 their functions stay in the module, covered by the tests. Resample On
@@ -1411,6 +1436,111 @@ a slightly different length from the one filled. Open.
 there, not how far the search with them is. Whether learning has a role
 is decided by that gap, on regions the DP cannot reach, not before.
 The rest of what is open is under *Still open → Coverage path*.
+
+### Coverage along given fill lines
+
+Added 2026-12-04, `coverage_along.py`. The fill lines are the caller's,
+not a grid: open polylines, in order from one side of the region to the
+other, each pointing either way, possibly bent. `decompose_along` cuts the
+region into cells along them, and `fill_along` links each cell's rows into
+one zig-zag. Both feed `plan` and `plan_outside` unchanged in kind: no
+separate planner. Ported to C++ on 2026-12-07 (below); the Python stays
+the reference the port is tested against.
+
+**What a cell is.** Each line clipped to the region gives rows, both ends
+on the boundary. Rows and boundary form a planar graph, and its faces are
+traced. A *band* is a face between exactly two rows of consecutive lines,
+each having that face alone on that side: it joins the two rows in one
+cell, and the zig-zag turns along its two boundary arcs (`sides`). Cells
+are chains of bands, so a cell is the lines one zig-zag can walk without
+leaving the region. Every other face goes to the cell of the one row of
+the lowest line on it, else of the one row of the highest, else is a cell
+with no rows. That puts a cap beyond the first or last line in its cell,
+and the face where a U branches in the bar's cell, the way `decompose`
+cuts it, so the portals still join one cell's last line to the next one's
+first and the router's hops across them still apply.
+
+**Decisions taken with Fen, and why.**
+- *A hole no row reaches is left alone* (Fen's call: lines that do not
+  sweep a hole are the caller's to change, not the algorithm's to patch).
+  It lies inside its cell's outline, with no cut or slit to go round it.
+  The tiling rule therefore holds as it does for `decompose` whenever every
+  hole is swept, and otherwise the areas exceed the region by exactly the
+  unswept holes, which is what a future warning would read. `decompose`
+  never meets the case: its cells are cut at every vertex height. `plan`
+  may route a travel across such a hole (the outline covers it);
+  `plan_outside` keeps clear of it, since `dec.rings` still holds it.
+- *A line that passes through a boundary vertex or touches the boundary is
+  not cut there; a stretch running along the boundary is no row.* Each row
+  is one zig-zag line.
+- *Out of order* means two rows of lines more than one apart facing each
+  other across a face with nothing else on it, or one row with the same
+  line on both sides. A line given in reverse order throughout is not out
+  of order: rows count up from the first line given.
+- *Beyond the spec's refusals*, also refused: a line crossing itself in the
+  region, rows that touch only holes and reach no outer boundary around
+  them, and rows inside a hole that no row reaches. Each leaves no single
+  outline to give a cell.
+
+**What changed in `coverage_path` for it.** A fill line may be a polyline
+(`_line_mid`, `_on_line`, `_foot_on_line`, `_line_ends`), a portal may
+carry its `path`, and `dec.angle` may be None, when a lead takes the
+sweep at its own end (`_end_normal`): the left of the line it ends,
+which `decompose_along` points so the next line lies there. For two-point
+lines every helper returns what the code it replaced did, to the bit, so
+the C++ port and all earlier tests are unaffected (531 passed before and
+after).
+
+**Verified** in `test_coverage_along.py` against the definition on every
+test shape (tiling, each row once, consecutive ids, rows pointing one
+way, sides on the boundary, each walk laid out row by row), with the
+checker itself shown to catch six deliberate breaks (ad hoc), and in
+`test_coverage_outside_along.py` by `test_coverage_outside`'s own check of
+everything `plan_outside` promises. Ad hoc: a 400-vertex circle with a
+hole and 100 bent lines of 221 points decomposes in 1.2 s and plans in
+1.2 s.
+
+**The C++ port** (`coverage_path/along.hpp`, ABI 10) came once the Python
+had run in Rhino and Plan Coverage Outside Along proved slow there, most
+of all at a wide clearance. Before porting, the six components were
+checked to correspond pairwise, and the time measured: in the Python, a
+wider clearance multiplies the cost of each lead and each clearance test
+(`_lead`, `_clear_along`, `_segment_free`), and a clearance no order works
+for spends its time searching for the largest one that would.
+
+Three exports, `coverage_hatch_along`, `coverage_plan_along` and
+`coverage_plan_outside_along`, run `decompose_along` and `fill_along`,
+then the existing `plan` or `plan_outside`, which took polyline lines, a
+portal path and a missing sweep direction as the Python did. Every
+coverage result now carries each line's point count (field 16), and the
+along results their row ids, sides and portals (18-22), so the Python
+wrapper rebuilds the same `Decomposition`. A refusal that says where
+returns the place (field 17), and the message is written by
+`coverage_along`'s own helpers, so Python and C++ cannot drift apart in
+wording. Parity is bit for bit by construction, as for `coverage_path`:
+same loop order and ties, Python's `%`, no `sum()` (3.12 compensates;
+`_line_mid` now adds in a plain loop), `-ffp-contract=off`.
+
+Verified in `test_coverage_along_native.py`: on every test shape, the
+cases the Python tests single out, and a round region with two round
+holes and 39 bent lines, the port gives the same cells, rows, row ids,
+sides, portals, fills, plan and plan outside (kicks included), and every
+refusal word for word. Ad hoc, on that round region (120 vertices, two
+24-vertex holes, 39 lines of 41 points), this Mac:
+
+| | Python | C++ |
+|---|---|---|
+| hatch | 0.086 s | 0.008 s |
+| plan | 0.42 s | 0.021 s |
+| plan outside, clearance 0.2 | 0.77 s | 0.020 s |
+| plan outside, clearance 1.0 | 1.57 s | 0.020 s |
+| plan outside, clearance 1.5 | 1.87 s | 0.019 s |
+
+The C# components (Hatch Along, Plan Coverage Along, Plan Coverage
+Outside Along) mirror their twins' ports with Curves, Fill Curves and
+Reach first and no Coverage output, since there is no line grid to
+resample onto. A fill curve that cannot be flattened refuses them all, as
+a bad ring refuses the region: their order is their meaning.
 
 ### Clustered sequencing for layered and zoned fabrication
 

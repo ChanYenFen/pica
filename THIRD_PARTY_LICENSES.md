@@ -7,7 +7,9 @@ This project vendors third-party software. Their license terms are reproduced be
 **Location:** `src/pica_core/native/nanoflann.hpp`
 
 nanoflann is distributed both as source (`nanoflann.hpp`, included in this repository) and in
-binary form, statically compiled into `src/pica_core/native/pica_core.dll`.
+binary form, statically compiled into every build of the native library, through `sort_curves`
+and `sort_points`: `pica_core.dll` and `pica_core.dylib` in `src/pica_core/native/`, and
+`pica_core.so` where it is built.
 
 ```
 Software License Agreement (BSD License)

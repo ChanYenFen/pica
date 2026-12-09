@@ -12,7 +12,7 @@ _LIB_NAMES = {
 
 
 # Must equal pica_abi_version() in native/abi_version.cpp, which says when to bump it.
-ABI_VERSION = 9
+ABI_VERSION = 10
 
 
 def _check_abi_version(lib, dll_path):
@@ -200,6 +200,39 @@ def load_dll():
         ctypes.POINTER(ctypes.c_void_p),  # out_handle
     ]
     lib.coverage_plan_outside.restype = ctypes.c_int
+    # The along exports: the region, then the fill lines as polylines
+    # (line_xy, line_counts, num_lines, 0 or more) and reach; then each as
+    # its counterpart above, from start or clearance on.
+    _along_head = [
+        ctypes.POINTER(ctypes.c_double),  # ring_xy
+        ctypes.POINTER(ctypes.c_int),     # ring_counts
+        ctypes.c_int,                     # num_rings
+        ctypes.POINTER(ctypes.c_double),  # line_xy (2*sum(line_counts)), nullable when none
+        ctypes.POINTER(ctypes.c_int),     # line_counts (num_lines), nullable when none
+        ctypes.c_int,                     # num_lines
+        ctypes.c_double,                  # reach
+    ]
+    lib.coverage_hatch_along.argtypes = _along_head + [
+        ctypes.c_double,                  # tol
+        ctypes.POINTER(ctypes.c_void_p),  # out_handle
+    ]
+    lib.coverage_hatch_along.restype = ctypes.c_int
+    lib.coverage_plan_along.argtypes = _along_head + [
+        ctypes.POINTER(ctypes.c_double),  # start (2), nullable
+        ctypes.c_int,                     # kicks
+        ctypes.c_double,                  # tol
+        ctypes.POINTER(ctypes.c_void_p),  # out_handle
+    ]
+    lib.coverage_plan_along.restype = ctypes.c_int
+    lib.coverage_plan_outside_along.argtypes = _along_head + [
+        ctypes.c_double,                  # clearance
+        ctypes.c_double,                  # extend_angle, radians
+        ctypes.POINTER(ctypes.c_double),  # start (2)
+        ctypes.c_int,                     # kicks
+        ctypes.c_double,                  # tol
+        ctypes.POINTER(ctypes.c_void_p),  # out_handle
+    ]
+    lib.coverage_plan_outside_along.restype = ctypes.c_int
     lib.coverage_result_size.argtypes = [ctypes.c_void_p, ctypes.c_int]
     lib.coverage_result_size.restype = ctypes.c_int
     lib.coverage_result_ints.argtypes = [

@@ -25,6 +25,10 @@ internal static class Icons
     public static readonly Bitmap PlanCoverageOutside = Load("plan_coverage_outside.png");
     public static readonly Bitmap ResampleOnLattice   = Load("resample_on_lattice.png");
 
+    public static readonly Bitmap HatchAlong               = Load("hatch_along.png");
+    public static readonly Bitmap PlanCoverageAlong        = Load("plan_coverage_along.png");
+    public static readonly Bitmap PlanCoverageOutsideAlong = Load("plan_coverage_outside_along.png");
+
     private static Bitmap Load(string file)
     {
         using Stream? stream = typeof(Icons).Assembly.GetManifestResourceStream("Pica.Resources." + file);

@@ -1,6 +1,6 @@
 """
 Curves as 2D point lists in a working plane, for the coverage components (Hatch Region,
-Plan Coverage, Resample On Lattice). RhinoCommon-dependent; GH input handling lives in gh/.
+Plan Coverage, Resample On Lattice, and the Along ones). RhinoCommon-dependent; GH input handling lives in gh/.
 """
 
 import Rhino
@@ -46,3 +46,16 @@ def to_rings(curves, plane, chord_tol):
         else:
             rings.append(plane_coords(pl, plane))
     return rings, rejected
+
+
+def to_polylines(curves, plane, chord_tol):
+    """(open polylines in plane coordinates, indices of unusable curves: missing or
+    unflattenable). For fill lines; whether one is closed is the caller's to judge."""
+    lines, rejected = [], []
+    for i, crv in enumerate(curves):
+        pl = flatten(crv, chord_tol) if crv is not None else None
+        if pl is None or pl.Count < 2:
+            rejected.append(i)
+        else:
+            lines.append(plane_coords(pl, plane))
+    return lines, rejected

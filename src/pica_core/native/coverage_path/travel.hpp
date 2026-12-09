@@ -90,12 +90,71 @@ bool foot_on_segment(const Pt& p, const Pt& a, const Pt& b, double tol, Pt& foot
     return true;
 }
 
-std::vector<Pt> step_targets(const Pt& e, const std::pair<Pt, Pt>& line, double tol) {
-    Pt foot;
-    if (!foot_on_segment(e, line.first, line.second, tol, foot))
+// A fill line is a polyline: two points as fill_cells lays it, more where
+// the lines were given (along.hpp). Each helper gives, for two points,
+// exactly what the two-point code it replaced gave, as the Python's do.
+
+// _line_mid: the point halfway along the line.
+Pt line_mid(const std::vector<Pt>& line) {
+    if (line.size() == 2)
+        return mid(line[0], line[1]);
+    std::vector<double> lengths;
+    double total = 0.0;
+    for (size_t i = 0; i + 1 < line.size(); ++i) {
+        lengths.push_back(dist(line[i], line[i + 1]));
+        total += lengths.back();
+    }
+    double half = 0.5 * total;
+    for (size_t i = 0; i + 1 < line.size(); ++i) {
+        double L = lengths[i];
+        if (half <= L && L > 0.0) {
+            double t = half / L;
+            const Pt& a = line[i];
+            const Pt& b = line[i + 1];
+            return {a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)};
+        }
+        half -= L;
+    }
+    return line.back();
+}
+
+bool on_line(const Pt& p, const std::vector<Pt>& line, double tol) {
+    if (line.size() == 2)
+        return on_segment(p, line[0], line[1], tol);
+    for (size_t i = 0; i + 1 < line.size(); ++i)
+        if (on_segment(p, line[i], line[i + 1], tol))
+            return true;
+    return false;
+}
+
+// _foot_on_line: the nearest foot on the line, and the segment ab it falls on.
+bool foot_on_line(const Pt& p, const std::vector<Pt>& line, double tol, Pt& foot, Pt& a, Pt& b) {
+    if (line.size() == 2) {
+        if (!foot_on_segment(p, line[0], line[1], tol, foot))
+            return false;
+        a = line[0];
+        b = line[1];
+        return true;
+    }
+    bool found = false;
+    for (size_t i = 0; i + 1 < line.size(); ++i) {
+        Pt f;
+        if (foot_on_segment(p, line[i], line[i + 1], tol, f) && (!found || dist(p, f) < dist(p, foot))) {
+            foot = f;
+            a = line[i];
+            b = line[i + 1];
+            found = true;
+        }
+    }
+    return found;
+}
+
+std::vector<Pt> step_targets(const Pt& e, const std::vector<Pt>& line, double tol) {
+    Pt foot, sa, sb;
+    if (!foot_on_line(e, line, tol, foot, sa, sb))
         return {};
     double gap = dist(e, foot);
-    Pt m = mid(line.first, line.second);
+    Pt m = line_mid(line);
     double toward = dist(foot, m);
     if (gap <= tol || toward <= tol)
         return {foot};

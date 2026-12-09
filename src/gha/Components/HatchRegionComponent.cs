@@ -56,6 +56,7 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
         // Chord Tolerance follows, hidden until added: see Extra.
 
         p[0].Optional = true;
+        p[1].Optional = true;
     }
 
     protected override void RegisterOutputParams(GH_OutputParamManager p)
@@ -91,7 +92,10 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
         int link = 0, direction = 0;
         Plane plane = Plane.WorldXY;
         if (!da.GetData(1, ref spacing))
+        {
+            AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, Messages.NotConnected("Spacing"));
             return;
+        }
         da.GetData(2, ref angle);
         da.GetData(3, ref phase);
         da.GetData(4, ref link);
@@ -140,8 +144,8 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
         {
             var branch = new GH_Path(c);
             lines.EnsurePath(branch);
-            foreach ((Point2d a, Point2d b) in hatch.Lines[c])
-                lines.Add(new LineCurve(At(a), At(b)), branch);
+            foreach (Point2d[] line in hatch.Lines[c])
+                lines.Add(new LineCurve(At(line[0]), At(line[line.Length - 1])), branch);
             Point2d[] walk = hatch.Walks[c][direction];
             paths.Add(walk.Length > 1 ? new PolylineCurve(walk.Select(At)) : null);
         }
