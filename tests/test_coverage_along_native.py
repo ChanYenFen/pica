@@ -21,9 +21,10 @@ from pica_core.coverage_path import plan, plan_outside
 from pica_core.geometry_utils import (hatch_along_native, plan_coverage_along_native,
                                       plan_coverage_outside_along_native)
 
-from test_coverage_along import (HEXAGON, HOLE, NOTCH, SHAPES, SMALL_HOLE, SQUARE, _across, _check,
-                                 _check_plan, _wavy)
+from test_coverage_along import (HOLE, SHAPES, SMALL_HOLE, SQUARE, _across, _check, _check_plan,
+                                 _wavy)
 import test_coverage_outside as outside
+from test_coverage_native import _close, _same_points
 
 
 def _round(n=120, r=10.0, c=(0.0, 0.0)):
@@ -52,16 +53,6 @@ CASES.update({
     "round-holes": ([_round(), _round(24, 2.5, (-4.0, 1.0)), _round(24, 2.0, (4.0, -2.0))],
                     _bent_lines(39, -10.0, 10.0), {}),
 })
-
-
-def _close(a, b, tol=1e-9):
-    return math.dist(a, b) <= tol
-
-
-def _same_points(ps, qs):
-    assert len(ps) == len(qs)
-    for p, q in zip(ps, qs):
-        assert _close(p, q), (p, q)
 
 
 def _same_dec(dec, got):

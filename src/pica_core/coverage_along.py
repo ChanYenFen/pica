@@ -46,6 +46,7 @@ from pica_core.coverage_path import (
     _norm,
     _on_segment,
     _point_in_ring,
+    _point_segment_distance,
     _same,
     _strip_closing,
     polygon_area,
@@ -143,7 +144,7 @@ class _Region(object):
         for k in self.near(p[0] - t, p[1] - t, p[0] + t, p[1] + t):
             a, b = self.edges[k][0], self.edges[k][1]
             if _on_segment(p, a, b, t):
-                out.append((_point_segment(p, a, b), k))
+                out.append((_point_segment_distance(p, a, b), k))
         return out
 
     def on_boundary(self, p):
@@ -178,13 +179,6 @@ class _Region(object):
             if t > self.tol and -slack <= u <= 1.0 + slack and (best is None or t < best):
                 best = t
         return best
-
-
-def _point_segment(p, a, b):
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    L2 = dx * dx + dy * dy
-    t = 0.0 if L2 == 0.0 else min(max(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0.0), 1.0)
-    return _dist(p, (a[0] + t * dx, a[1] + t * dy))
 
 
 def _dedupe(pts, tol):
@@ -480,7 +474,8 @@ def _build_graph(rings, rows, region, tol):
                 continue
             on = region.edges_at(pts[k])
             if not on:
-                on = [min((_point_segment(pts[k], e[0], e[1]), i) for i, e in enumerate(region.edges))]
+                on = [min((_point_segment_distance(pts[k], e[0], e[1]), i)
+                          for i, e in enumerate(region.edges))]
             _, e = min(on)
             a, b = region.edges[e][0], region.edges[e][1]
             dx, dy = b[0] - a[0], b[1] - a[1]
@@ -664,8 +659,7 @@ def _cells(rings, rows, graph, tol):
     # Every other face goes to a cell with rows, or is a cell of its own.
     face_cell = {}
     for f in bands:
-        r1, r2 = [r for r, _ in face_sides[f]]
-        face_cell[f] = cell_of_row[r1]
+        face_cell[f] = cell_of_row[face_sides[f][0][0]]
     extra = []
     for f in faces:
         if f in bands:

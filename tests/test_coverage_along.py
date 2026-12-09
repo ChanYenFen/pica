@@ -16,6 +16,7 @@ import sys
 import pytest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(_HERE), "src"))
 
 from pica_core.coverage_along import decompose_along, fill_along
@@ -33,6 +34,8 @@ from pica_core.coverage_path import (
     polygon_area,
     region_area,
 )
+
+from test_coverage_outside import _edges, _point_segment
 
 SQUARE = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)]
 HOLE = [(1.0, 1.0), (3.0, 1.0), (3.0, 3.0), (1.0, 3.0)]
@@ -59,17 +62,6 @@ def _wavy(count, n=50):
 
 
 # --- the definition, checked -------------------------------------------------
-
-def _edges(rings):
-    return [(r[i], r[(i + 1) % len(r)]) for r in rings for i in range(len(r))]
-
-
-def _point_segment(p, a, b):
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    L2 = dx * dx + dy * dy
-    t = 0.0 if L2 == 0.0 else min(max(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2, 0.0), 1.0)
-    return math.dist(p, (a[0] + t * dx, a[1] + t * dy))
-
 
 def _on_boundary(p, rings, tol=1e-9):
     return any(_point_segment(p, a, b) <= tol for a, b in _edges(rings))
