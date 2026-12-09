@@ -201,3 +201,7 @@ How fast each function is, and how it scales: [docs/benchmarks.md](docs/benchmar
 
 See [LICENSE](LICENSE). Vendors [nanoflann](https://github.com/jlblancoc/nanoflann)
 (BSD 2-Clause) — see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+The icons are not under the MIT License: all rights reserved, see
+[src/gha/Resources/LICENSE](src/gha/Resources/LICENSE). A fork or other
+software built from this code must use icons of its own.
