@@ -21,7 +21,9 @@ a job runs through — cut the geometry into pieces, order them, then join them
 into one path. A component goes in the tab of what it hands on: pieces, an
 order, or a path. Hatch Region stays in `Division` although it links each
 cell's lines, since it does not order the cells or join them; Plan Coverage
-does all three and hands on a path.
+does all three and hands on a path. Resample On Lattice is in `Path` for
+the same reason: it takes a planned path and hands on its points, already
+in order.
 `Analysis` sits beside them rather than in them: it answers questions about
 geometry instead of changing it.
 
@@ -31,7 +33,6 @@ geometry instead of changing it.
 | Redistribute Arc Lengths (`Redist`) | Division | `S` arc lengths, one curve per branch · `lo` smallest step (> 0) · `hi` largest step · `M` mode (0 dense centre, 1 dense ends) · `F` flat percent · `C` corners to keep exactly | `S` respaced arc lengths |
 | Sample Curve Points (`SampleCrv`) | Division | `C` one curve per branch of `S` · `S` arc-length positions | `P` points on each curve |
 | Shatter Crossings (`ShatterX`) | Division | `C` polylines, one branch at a time · `D` gap · `T` touch tolerance (default 0, exact only) · `X` also cut self-crossings (default false) · `P` plane (default: world XY) | `S` surviving pieces · `N` pieces per input curve |
-| Resample On Lattice (`ResampleLat`) | Division | `Cv` Plan Coverage's coverage (its path, spacing, angle and plane) · `St` step along a row · `F` free step along a travel (default 0, takes `St`) · `M` min step (default 0, takes the spacing; negative keeps every point), also how close a row's point may stand to the row's end · ⊕ `Sg` stagger (default 4) | `P` points in order · `L` one polyline through them |
 | Hatch Region (`Hatch`) | Division | `C` closed curves, one region · `S` spacing · `A` angle in degrees · `Ph` phase · `L` link (0 zig-zag, 1 one-way, 2 one-way with seam lines) · `D` direction (0–3) · `Pl` plane · ⊕ `Ct` chord tolerance | `C` cells · `L` lines, one branch per cell · `P` one path per cell |
 | Hatch Along (`HatchAl`) | Division | `C` closed curves, one region · `FC` fill curves, open, in order across the region · `R` reach (default 0) · `D` direction (0–3) · `Pl` plane · ⊕ `Ct` chord tolerance | `C` cells · `L` lines, one branch per cell · `P` one path per cell |
 | Point In Curve (`PtInCrv`) | Analysis | `C` one closed curve · `P` points · `Pl` plane (default: world XY) · `T` boundary tolerance (default 0, exact only) · `Ct` chord tolerance (default 0, takes the document's) | `R` 0 outside / 1 on the boundary / 2 inside · `P'` each point dropped onto the plane, as Rhino's own `P'` |
@@ -44,6 +45,7 @@ geometry instead of changing it.
 | Plan Coverage Outside (`CoverOut`) | Path | `C` · `S` · `A` · `Ph` · `Pl` as Plan Coverage · `L` link, 0 or 1 (2 is refused, its seams are off the grid) · `St` start, outside the region (default: the plane's origin) · `Cl` clearance (> 0) · `EA` extend angle in degrees (default 0) · ⊕ `K` kicks · ⊕ `Ct` chord tolerance | `P` the whole path · `F` fills in order, a cell filled in parts giving one per part · `T` travels, travel k into fill k · `Cv` coverage, for Resample On Lattice |
 | Plan Coverage Along (`CoverAl`) | Path | `C` · `FC` · `R` as Hatch Along · `St` start (optional) · `Pl` plane · ⊕ `K` kicks (default 0) · ⊕ `Ct` chord tolerance | `P` · `F` · `T` · `V` as Plan Coverage |
 | Plan Coverage Outside Along (`CoverOutAl`) | Path | `C` · `FC` · `R` · `St` · `Pl` as Plan Coverage Along, `St` outside the region (default: the plane's origin) · `Cl` clearance (> 0) · `EA` extend angle in degrees (default 0) · ⊕ `K` kicks · ⊕ `Ct` chord tolerance | `P` · `F` · `T` as Plan Coverage Outside |
+| Resample On Lattice (`ResampleLat`) | Path | `Cv` the coverage of Plan Coverage or Plan Coverage Outside (its path, spacing, angle and plane; the along ones have none) · `St` step along a row · `F` free step along a travel (default 0, takes `St`) · `M` min step (default 0, takes the spacing; negative keeps every point), also how close a row's point may stand to the row's end · ⊕ `Sg` stagger (default 4) | `P` points in order · `L` one polyline through them |
 
 On the two sorts, `D` is per branch and includes the move *into* that branch —
 from `S` for the first, from the previous branch's last item for the rest — so
@@ -73,6 +75,7 @@ alike. Every component reports through GH's message levels rather than throwing.
 | 🟡 Warning | Null or degenerate items skipped; the message names their input indices |
 | ⚪ Remark | `n` above the largest measured input — still runs, timing up there is simply untested |
 | ⚪ Remark | Empty input list |
+| ⚪ Remark | An input with no default left unconnected (Spacing, Clearance, Step); the message names it |
 
 Only the load failures stop the component. The size note is a disclosure, not a
 cap, which is why it is a Remark: nothing is wrong, the input has just left the
@@ -145,7 +148,9 @@ four modules ship here" while seven did, which is what a second copy of a todo
 list does.
 
 One thing that is only true of the package, so it belongs here: every component
-has artwork. A new one may ship without — `Icons.Load` returns null for a
+has artwork; the library's own icon, `pica.png`, is being redrawn and is absent
+until then. A new one may ship without — `Icons.Load` returns null for a
 missing PNG and Grasshopper draws its default icon — and dropping the PNG into
 `Resources/` later is all it takes, since the csproj embeds that folder by
-wildcard.
+wildcard. The same silence hides a misnamed file: the name must be the one in
+`Icons.cs` exactly, and a PNG exported under another name simply never shows.

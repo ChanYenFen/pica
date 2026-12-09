@@ -33,7 +33,7 @@ public sealed class HatchAlongComponent : GH_Component, IGH_VariableParameterCom
 
     public override Guid ComponentGuid => Id;
     public override GH_Exposure Exposure => GH_Exposure.tertiary;
-    protected override Bitmap Icon => Icons.HatchRegion;
+    protected override Bitmap Icon => Icons.HatchAlong;
 
     // Contract: Grasshopper saves wires by port index. New ports go at the end, never in between.
     protected override void RegisterInputParams(GH_InputParamManager p)

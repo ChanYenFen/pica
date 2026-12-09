@@ -541,7 +541,11 @@ fails if the three disagree. What it cannot catch is a signature changed
   list arrives as the origin, so a skipped point would silently become a real one.
 - **The list inputs are `Optional`.** Otherwise Grasshopper emits its own
   missing-input warning and never calls `SolveInstance`, so the empty-input Remark
-  could not happen.
+  could not happen. Since 2026-12-09 the same holds for an item input with no
+  default (Spacing, Clearance, Step): Fen did not want a component with
+  nothing connected to turn yellow. Unconnected, it gives a Remark naming
+  the input, read after the curves so an empty component says only that it
+  has no curves.
 - **The "tested limit" notices are measured.** Each is a Remark, raised per
   branch, above the largest n in a committed run: 64,000 points
   (`baseline-windows-amd64-20260915-heavy`) and 50,000 curves
@@ -915,8 +919,8 @@ their own sections above, under *Verified*.
   longer put the project's old copy (`geomseq/src`) ahead of `pica/src`:
   its stale `rhino_utils` lacked `to_polylines`. The C++ port and the
   three C# components followed the same day (ABI 10), and the three
-  components ran in Rhino on 2026-12-08 (macOS). Still open: their own
-  icons (they borrow their twins').
+  components ran in Rhino on 2026-12-08 (macOS), and got their own icons
+  on 2026-12-09.
 
 ### Coverage path: fill a region, hide the travel
 
@@ -1233,13 +1237,22 @@ produces:
 | Component | Tab | Row | What it does |
 |---|---|---|---|
 | Plan Coverage | Path | secondary | region to one continuous path; beside the waypoint builders, which join separate curves |
-| Resample On Lattice | Division | secondary | lines to points, beside Divide Curves and Sample Curve Points |
+| Resample On Lattice | Path | tertiary | a planned path to its points, in order; after the planners it takes from |
 | Hatch Region | Division | tertiary | region to lines; the first region-level component, its own row |
 
 The tab was called Travel until 2026-11-27. Fen renamed it Path, because
 the four components in it join pieces into one path, and Plan Coverage's
 path includes the fills, not only the travel between them. Saved files are
 unaffected: they find components by GUID, and the tab name is no contract.
+
+Resample On Lattice moved from Division to Path on 2026-12-09, Fen's call.
+It sat beside Divide Curves and Sample Curve Points because it too turns
+lines into points, but by the tabs' own rule (the tab of what a component
+hands on) it hands on a path: its input is a planned path, already in
+order, and its points need no sorting. In Division it stood a stage
+before its own input. It is the Path tab's third row, after the
+planners; only the two that have a line grid (not the along ones) give
+it a coverage.
 
 The Decompose Region, Fill Cells and Travel Cells components were removed;
 their functions stay in the module, covered by the tests. Resample On

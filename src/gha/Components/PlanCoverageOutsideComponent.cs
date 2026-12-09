@@ -61,7 +61,9 @@ public sealed class PlanCoverageOutsideComponent : GH_Component, IGH_VariablePar
         // Kicks and Chord Tolerance follow, hidden until added: see Extra.
 
         p[0].Optional = true;
+        p[1].Optional = true;
         p[5].Optional = true;
+        p[7].Optional = true;
     }
 
     protected override void RegisterOutputParams(GH_OutputParamManager p)
@@ -91,14 +93,17 @@ public sealed class PlanCoverageOutsideComponent : GH_Component, IGH_VariablePar
             return;
         }
 
-        double clearance = 0.0, extendAngle = 0.0;
-        if (!da.GetData(7, ref clearance))
-            return;
-        da.GetData(8, ref extendAngle);
-
         CoverageInputs? input = CoverageInputs.Read(this, da);
         if (input == null)
             return;
+
+        double clearance = 0.0, extendAngle = 0.0;
+        if (!da.GetData(7, ref clearance))
+        {
+            AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, Messages.NotConnected("Clearance"));
+            return;
+        }
+        da.GetData(8, ref extendAngle);
 
         CoverageCore.Plan plan;
         try

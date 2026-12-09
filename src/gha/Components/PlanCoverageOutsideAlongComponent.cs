@@ -30,7 +30,7 @@ public sealed class PlanCoverageOutsideAlongComponent : GH_Component, IGH_Variab
 
     public override Guid ComponentGuid => Id;
     public override GH_Exposure Exposure => GH_Exposure.secondary;
-    protected override Bitmap Icon => Icons.PlanCoverageOutside;
+    protected override Bitmap Icon => Icons.PlanCoverageOutsideAlong;
 
     // Contract: Grasshopper saves wires by port index. New ports go at the end, never in between.
     // The first five are Plan Coverage Along's, in its order.
@@ -55,6 +55,7 @@ public sealed class PlanCoverageOutsideAlongComponent : GH_Component, IGH_Variab
         p[0].Optional = true;
         p[1].Optional = true;
         p[3].Optional = true;
+        p[5].Optional = true;
     }
 
     protected override void RegisterOutputParams(GH_OutputParamManager p)
@@ -82,14 +83,17 @@ public sealed class PlanCoverageOutsideAlongComponent : GH_Component, IGH_Variab
             return;
         }
 
-        double clearance = 0.0, extendAngle = 0.0;
-        if (!da.GetData(5, ref clearance))
-            return;
-        da.GetData(6, ref extendAngle);
-
         AlongInputs? input = AlongInputs.Read(this, da, startIndex: 3, planeIndex: 4);
         if (input == null)
             return;
+
+        double clearance = 0.0, extendAngle = 0.0;
+        if (!da.GetData(5, ref clearance))
+        {
+            AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, Messages.NotConnected("Clearance"));
+            return;
+        }
+        da.GetData(6, ref extendAngle);
 
         CoverageCore.Plan plan;
         try

@@ -28,12 +28,12 @@ public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParam
         : base("Resample On Lattice", "ResampleLat",
                "Resamples a Plan Coverage or Plan Coverage Outside path onto a staggered lattice: rows take the lattice's " +
                "points, joins between rows its columns, travels are split evenly by length.",
-               "Pica", "Division")
+               "Pica", "Path")
     {
     }
 
     public override Guid ComponentGuid => Id;
-    public override GH_Exposure Exposure => GH_Exposure.secondary;
+    public override GH_Exposure Exposure => GH_Exposure.tertiary;
     protected override Bitmap Icon => Icons.ResampleOnLattice;
 
     // Contract: Grasshopper saves wires by port index. New ports go at the end, never in between.
@@ -51,6 +51,7 @@ public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParam
         // Stagger follows, hidden until added: see Extra.
 
         p[0].Optional = true;
+        p[1].Optional = true;
     }
 
     protected override void RegisterOutputParams(GH_OutputParamManager p)
@@ -88,7 +89,10 @@ public sealed class ResampleOnLatticeComponent : GH_Component, IGH_VariableParam
 
         double step = 0.0, freeStep = 0.0, minStep = 0.0;
         if (!da.GetData(1, ref step))
+        {
+            AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, Messages.NotConnected("Step"));
             return;
+        }
         da.GetData(2, ref freeStep);
         da.GetData(3, ref minStep);
         double stagger = OptionalInputs.Read(this, da, StaggerName, 4.0);

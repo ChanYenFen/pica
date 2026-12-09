@@ -49,6 +49,7 @@ public sealed class PlanCoverageComponent : GH_Component, IGH_VariableParameterC
         // Kicks and Chord Tolerance follow, hidden until added: see Extra.
 
         p[0].Optional = true;
+        p[1].Optional = true;
         p[5].Optional = true;
     }
 

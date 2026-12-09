@@ -70,9 +70,9 @@ changing what a rule protects.
   verification outside Rhino, and `src/gh/*_component.py` is the fastest way to
   try a structural change in Rhino. Keep a shell beside its C# twin; it may move
   to its own branch later, not be deleted. *(Why C# and P/Invoke)*
-- **Read points as `GH_Point`, and keep list inputs `Optional`.** A null
-  `Point3d` arrives as the origin; a required input stops `SolveInstance` from
-  running. *(Why some component behaviour is not obvious)*
+- **Read points as `GH_Point`, and keep list inputs and inputs with no default
+  `Optional`.** A null `Point3d` arrives as the origin; a required input stops
+  `SolveInstance` from running and turns the component yellow. *(Why some component behaviour is not obvious)*
 - **The "tested limit" notices (64,000 points, 50,000 curves) come from
   committed baselines.** Do not replace them with a number that has not been.
 

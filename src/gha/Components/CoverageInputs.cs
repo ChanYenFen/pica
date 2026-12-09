@@ -54,7 +54,10 @@ internal sealed class CoverageInputs
         int link = 0;
         Plane plane = Plane.WorldXY;
         if (!da.GetData(1, ref spacing))
+        {
+            c.AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, Messages.NotConnected("Spacing"));
             return null;
+        }
         da.GetData(2, ref angle);
         da.GetData(3, ref phase);
         da.GetData(4, ref link);

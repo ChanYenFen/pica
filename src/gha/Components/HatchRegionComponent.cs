@@ -56,6 +56,7 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
         // Chord Tolerance follows, hidden until added: see Extra.
 
         p[0].Optional = true;
+        p[1].Optional = true;
     }
 
     protected override void RegisterOutputParams(GH_OutputParamManager p)
@@ -91,7 +92,10 @@ public sealed class HatchRegionComponent : GH_Component, IGH_VariableParameterCo
         int link = 0, direction = 0;
         Plane plane = Plane.WorldXY;
         if (!da.GetData(1, ref spacing))
+        {
+            AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, Messages.NotConnected("Spacing"));
             return;
+        }
         da.GetData(2, ref angle);
         da.GetData(3, ref phase);
         da.GetData(4, ref link);

@@ -41,5 +41,11 @@ internal static class Messages
     public static string AboveTestedLimit(int n, string items, int limit)
         => $"{n:N0} {items} is above the largest measured input ({limit:N0}); timing beyond it is untested.";
 
+    /// <summary>
+    /// A Remark for an input left unconnected. Such inputs are Optional, so that an empty
+    /// component stays grey instead of Grasshopper's own yellow warning.
+    /// </summary>
+    public static string NotConnected(string input) => $"Connect {input} to compute.";
+
     public const string LoadFailedPrefix = "pica_core native call failed: ";
 }

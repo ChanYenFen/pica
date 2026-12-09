@@ -28,7 +28,7 @@ public sealed class PlanCoverageAlongComponent : GH_Component, IGH_VariableParam
 
     public override Guid ComponentGuid => Id;
     public override GH_Exposure Exposure => GH_Exposure.secondary;
-    protected override Bitmap Icon => Icons.PlanCoverage;
+    protected override Bitmap Icon => Icons.PlanCoverageAlong;
 
     // Contract: Grasshopper saves wires by port index. New ports go at the end, never in between.
     // The first three are every along component's, in their order.
