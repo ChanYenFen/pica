@@ -104,8 +104,9 @@ benchmarks/native/two_opt_three_way/run.sh benchmarks/native/two_opt_three_way/b
 ```
 
 The full run takes about an hour, most of it exhaustive at 50,000 curves.
-`build/` is gitignored; the result kept so far is
-`results/baseline-darwin-x86_64-20261215-sort_curves_two_opt_three_way`.
+`build/` is gitignored. Results go in `results/sort_curves_two_opt_three_way/`,
+one folder per run, listed in that folder's `README.md`. Close Rhino first:
+with it open the timings ran 1.2–1.5× slower.
 
 ## Comparing the two
 

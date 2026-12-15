@@ -1,5 +1,9 @@
 # sort_curves 2-opt, three ways: exhaustive, windowed, pruned
 
+Run with Rhino open. For timings, quote the idle-machine rerun in
+`../20261216-darwin-x86_64-idle/` instead; travel, passes and pair checks are
+the same in both.
+
 Run 2026-12-15 22:56–23:58 by `benchmarks/native/two_opt_three_way/run.sh`.
 Native only, no Python: the numbers below are the algorithm, not the call.
 
@@ -37,7 +41,7 @@ else changed. `sort_points` is not here because it never had a windowed path.
   widening walk for the archive, live counts for pruned. The orders are
   identical, the timings are not comparable.
 
-Files: `.csv` (one row per run), `-raw-time.csv` and `-raw-count.csv` (full
+Files: `runs.csv` (one row per run), `raw-time.csv` and `raw-count.csv` (full
 precision, straight from the two builds).
 
 ## Means over seeds (min–max)
