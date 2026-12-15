@@ -89,6 +89,24 @@ The binary is gitignored -- build it on demand. Results carry the compiler
 version, which is what will make a same-machine compiler comparison possible
 later; that is not attempted yet.
 
+## Three 2-opt searches side by side
+
+`native/two_opt_three_way/` runs `sort_curves`' exhaustive, windowed and pruned
+2-opt on the same inputs and the same greedy start, and counts the pairs each
+one checks. Exhaustive and windowed come from
+`src/pica_core/native/archive/sort_curves_v2_with_windowed_2opt.cpp`, pruned
+from the current `sort_curves.cpp`; `patch.py` copies both into `build/` with
+probes inserted and nothing else changed. macOS / Linux:
+
+```
+benchmarks/native/two_opt_three_way/build.sh
+benchmarks/native/two_opt_three_way/run.sh benchmarks/native/two_opt_three_way/build/out
+```
+
+The full run takes about an hour, most of it exhaustive at 50,000 curves.
+`build/` is gitignored; the result kept so far is
+`results/baseline-darwin-x86_64-20261215-sort_curves_two_opt_three_way`.
+
 ## Comparing the two
 
 ```
