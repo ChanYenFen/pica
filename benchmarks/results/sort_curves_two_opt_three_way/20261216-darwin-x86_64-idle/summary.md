@@ -91,15 +91,28 @@ Travel is deterministic, so it should reproduce the Windows runs to the digit.
 | 25000 | windowed | 1 | 10 | 90680.5 | 90680.5 | same |
 | 50000 | windowed | 1 | 10 | 131942.5 | 131942.5 | same |
 | 12000 | exhaustive | 1 | 10 | 58444.6 | 58444.6 | same |
+| 25000 | exhaustive | 1 | 20 | 80316.6 | 80316.6 | same |
+| 25000 | windowed | 1 | 20 | 86484.7 | 86484.7 | same |
 | 50000 | exhaustive | 1 | 20 | 111173.3 | 111173.3 | same |
+| 50000 | windowed | 1 | 20 | 126162.4 | 126162.4 | same |
 | 50000 | pruned | 1 | 20 | 110916.8 | 110916.8 | same |
 | 2000 | exhaustive | 1 | 20 (converged at 6) | 28319.5 | 28319.5 | same |
 | 2000 | windowed | 1 | 20 (converged at 10) | 28189.1 | 28189.1 | same |
 
-The 10-pass rows are against `baseline-windows-amd64-20260914-sort_curves_crossover-heavy`,
-the 50,000 rows against `…-sort_curves_prune_check-{exhaustive,pruned}-heavy`.
-None of their numbers are merged into this file: different machine, one seed,
-mostly 10 passes, no pair counts.
+All against `baseline-windows-amd64-20260914-*-heavy`:
+
+- 10 passes: `sort_curves_crossover`.
+- 20 passes at 25,000 and 50,000, exhaustive and windowed: `sort_curves_passes`,
+  which sweeps the pass cap at seed 1 — the same inputs and settings as the
+  seed-1 rows here. 50,000 exhaustive is also in `sort_curves_prune_check-exhaustive`.
+- 20 passes at 50,000, pruned: `sort_curves_prune_check-pruned` and
+  `sort_curves_convergence-pruned-extended`.
+- 2,000: `sort_curves_crossover` at 10 passes; both methods had stopped
+  improving by then, so 20 gives the same tour.
+
+Those files also carry timings for the seed-1 rows. They are not merged in:
+another machine, through Python, greedy included. Seeds 2 and 3, the 20-pass
+rows below 25,000, and the pair counts have not been recorded before.
 
 ## Binaries
 
