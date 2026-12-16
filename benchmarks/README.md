@@ -82,8 +82,11 @@ c++ -std=c++17 -O2 -o bench_core bench_core.cpp ../../src/pica_core/native/redis
 It prints JSON on stdout; redirect it to keep a record:
 
 ```
-./bench_core > ../results/native.json
+./bench_core > ../results/native-darwin-x86_64-<yyyymmdd>.json
 ```
+
+Name it after the machine and the date: `native.json`, `python.json` and
+`comparison.md` in `results/` are the Windows machine's, kept as they are.
 
 The binary is gitignored -- build it on demand. Results carry the compiler
 version, which is what will make a same-machine compiler comparison possible
@@ -111,14 +114,16 @@ with it open the timings ran 1.2–1.5× slower.
 ## Comparing the two
 
 ```
-python benchmarks/python/run.py build_turn_waypoints redistribute_arc_lengths point_in_curve --heavy --out benchmarks/results/python
-benchmarks/native/bench_core > benchmarks/results/native.json
-python benchmarks/compare.py benchmarks/results/native.json benchmarks/results/python.json
+python benchmarks/python/run.py --heavy
+benchmarks/native/bench_core > benchmarks/results/native-darwin-x86_64-<yyyymmdd>.json
+python benchmarks/compare.py benchmarks/results/native-darwin-x86_64-<yyyymmdd>.json benchmarks/results/baseline-darwin-x86_64-<yyyymmdd>-heavy.json
 ```
 
 Prints a per-case table of `native` / `python` / `bridge` (the difference), so
 each function's cost can be read stage by stage. Redirect it into
-`results/comparison.md` to keep it.
+`results/comparison-darwin-x86_64-<yyyymmdd>.md` to keep it. A full baseline
+works as the Python side; the whole `--heavy` run takes about three minutes on
+the Mac.
 
 Cases are matched on the fields both harnesses share -- `geometry` +
 `theta_max_deg` for turns, `band` + `corners` + `mode` for redistribute.
