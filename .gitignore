@@ -13,6 +13,7 @@ benchmarks/native/*.exe
 benchmarks/native/*.lib
 benchmarks/native/*.exp
 benchmarks/native/bench_core
+benchmarks/native/two_opt_three_way/build/
 
 # Linux build is CI-only -- Rhino doesn't run there, so unlike the committed
 # .dll/.dylib there's nothing to distribute.

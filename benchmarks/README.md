@@ -82,24 +82,48 @@ c++ -std=c++17 -O2 -o bench_core bench_core.cpp ../../src/pica_core/native/redis
 It prints JSON on stdout; redirect it to keep a record:
 
 ```
-./bench_core > ../results/native.json
+./bench_core > ../results/native-darwin-x86_64-<yyyymmdd>.json
 ```
+
+Name it after the machine and the date: `native.json`, `python.json` and
+`comparison.md` in `results/` are the Windows machine's, kept as they are.
 
 The binary is gitignored -- build it on demand. Results carry the compiler
 version, which is what will make a same-machine compiler comparison possible
 later; that is not attempted yet.
 
+## Three 2-opt searches side by side
+
+`native/two_opt_three_way/` runs `sort_curves`' exhaustive, windowed and pruned
+2-opt on the same inputs and the same greedy start, and counts the pairs each
+one checks. Exhaustive and windowed come from
+`src/pica_core/native/archive/sort_curves_v2_with_windowed_2opt.cpp`, pruned
+from the current `sort_curves.cpp`; `patch.py` copies both into `build/` with
+probes inserted and nothing else changed. macOS / Linux:
+
+```
+benchmarks/native/two_opt_three_way/build.sh
+benchmarks/native/two_opt_three_way/run.sh benchmarks/native/two_opt_three_way/build/out
+```
+
+The full run takes about an hour, most of it exhaustive at 50,000 curves.
+`build/` is gitignored. Results go in `results/sort_curves_two_opt_three_way/`,
+one folder per run, listed in that folder's `README.md`. Close Rhino first:
+with it open the timings ran 1.2–1.5× slower.
+
 ## Comparing the two
 
 ```
-python benchmarks/python/run.py build_turn_waypoints redistribute_arc_lengths point_in_curve --heavy --out benchmarks/results/python
-benchmarks/native/bench_core > benchmarks/results/native.json
-python benchmarks/compare.py benchmarks/results/native.json benchmarks/results/python.json
+python benchmarks/python/run.py --heavy
+benchmarks/native/bench_core > benchmarks/results/native-darwin-x86_64-<yyyymmdd>.json
+python benchmarks/compare.py benchmarks/results/native-darwin-x86_64-<yyyymmdd>.json benchmarks/results/baseline-darwin-x86_64-<yyyymmdd>-heavy.json
 ```
 
 Prints a per-case table of `native` / `python` / `bridge` (the difference), so
 each function's cost can be read stage by stage. Redirect it into
-`results/comparison.md` to keep it.
+`results/comparison-darwin-x86_64-<yyyymmdd>.md` to keep it. A full baseline
+works as the Python side; the whole `--heavy` run takes about three minutes on
+the Mac.
 
 Cases are matched on the fields both harnesses share -- `geometry` +
 `theta_max_deg` for turns, `band` + `corners` + `mode` for redistribute.

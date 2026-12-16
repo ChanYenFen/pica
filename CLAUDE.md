@@ -17,9 +17,17 @@ changing what a rule protects.
 - **Quote only committed runs.** Every number in `docs/benchmarks.md` must come
   from a file in `benchmarks/results/`. Ad-hoc numbers may appear in design
   notes only, labelled as ad hoc. *(Why results are only quoted from committed runs)*
-- **Commit the DLL with the results it produced.** The sha256 in a result file
-  identifies one binary, not one source revision — MSVC stamps a timestamp, so
-  rebuilding identical sources changes the hash.
+- **Commit the binary with the results it produced** — for a `run.py` baseline
+  on the Mac, the dylib. The sha256 in a result file identifies one binary, not
+  one source revision: rebuilding identical sources can change the hash. A
+  harness under `benchmarks/native/` is built on demand instead, and its result
+  file records the hash.
+- **Time on the Mac, and compare times only within one machine.** Benchmarks
+  run on the Intel Mac (i7-9750H, macOS 13.4) from 2026-12-16; the Windows
+  machine behind the older results is retired. Never set a Mac time against a
+  Windows one — for a before/after, build the "before" from git history and
+  measure both here. Travel, passes and counts do not depend on the machine
+  and can be checked against any result.
 - **`uniform` is the control.** Never replace it, only add datasets beside it;
   it is a reserved label. *(Why `uniform` stays the control)*
 - **Fixtures are sampled, not sliced, and keep file order.** See `sample()` in
@@ -58,7 +66,7 @@ changing what a rule protects.
 
 - **Bump the ABI version when an exported signature changes**, or an export is
   added or removed — in `abi_version.cpp`, `native_bridge.py` and
-  `NativeLibraryLoader.cs` together, then rebuild the DLL.
+  `NativeLibraryLoader.cs` together, then rebuild both binaries.
   *(Why the binary carries an ABI version)*
 
 ## Grasshopper plug-in (`src/gha/`)
@@ -78,11 +86,15 @@ changing what a rule protects.
 
 ## Working on this machine
 
-- **Close Rhino before rebuilding the DLL.** Rhino holds `pica_core.dll`
-  open, and a stale DLL behind a newer wrapper corrupts memory inside Rhino.
-  While it is open, copy `src/` and `tests/` elsewhere and test there.
-- **The macOS dylib can only be rebuilt on a Mac**, so it can lag behind the
-  DLL. Check its last commit before assuming it matches.
+- **Close Rhino before rebuilding the library, and before timing anything.**
+  Rhino holds the library open, and a stale binary behind a newer wrapper
+  corrupts memory inside Rhino; while it is open, copy `src/` and `tests/`
+  elsewhere and test there. It also costs time: with Rhino open the three-way
+  2-opt run took 1.2–1.5× as long
+  (`benchmarks/results/sort_curves_two_opt_three_way/README.md`).
+- **Update the DLL and the dylib together.** The DLL is built by CI
+  (`python-check.yml`, artifact `pica_core-dll`), the dylib on the Mac; a
+  native change is finished when both are committed at the same ABI version.
 
 ## Data
 

@@ -4,11 +4,19 @@ Where each call's time actually goes. Every number below comes from a recorded
 baseline in [`benchmarks/results/`](../benchmarks/results/) — nothing here is
 quoted from an ad-hoc run.
 
-| | |
-|---|---|
-| Machine | Windows 10 AMD64, Intel64 Family 6 Model 165 |
-| Toolchain | MSVC 1929, Python 3.10.6 |
-| DLL under test | `pica_core.dll`, sha256 `ba426c4dd2ace0e4…`, built 2026-09-15 |
+Two machines have produced these numbers, and a time from one is never
+compared with a time from the other.
+
+| | Mac — current | Windows — retired 2026-12-16 |
+|---|---|---|
+| Machine | Intel Core i7-9750H, macOS 13.4 (Darwin 22.5.0, x86_64) | Windows 10 AMD64, Intel64 Family 6 Model 165 |
+| Toolchain | Apple clang 14.0.3, Python 3.11.9 | MSVC 1929, Python 3.10.6 |
+| Binary | `pica_core.dylib`, sha256 `97062e7dcf0de11e…` | `pica_core.dll`, one per result file |
+| Result files | `*-darwin-x86_64-*`, `sort_curves_two_opt_three_way/` | `*-windows-amd64-*`, `comparison.md`, `native.json`, `python.json` |
+| Sections here | *At a glance*, *2-opt three ways* | every other section |
+
+The Windows sections stay as the record of what each change did at the time;
+their before/after pairs compare only within themselves.
 
 `native` is the algorithm alone, `python` is the same call through the wrapper
 (ctypes + marshaling included), and `bridge` is the difference. See
@@ -22,50 +30,52 @@ between runs on the same machine.
 
 ### How fast, and where the time goes
 
-Best time through Python, uniform data, at the largest size each group
-measures in common. The sort rows ran at `max_passes = 10`; shipped callers
-use 20, which adds tens of milliseconds at these sizes.
+On the Mac. Best time through Python, uniform data, at the largest size each
+group measures in common. The sort rows ran at `max_passes = 10`; shipped
+callers use 20, which adds tens of milliseconds at these sizes.
 
-| function | size | time | where the time goes | source |
-|---|---|---|---|---|
-| `sort_points` | 16,000 points | 106.7 ms | greedy walk 16.1 ms, 2-opt the rest; at 64,000 the greedy walk is 76.0 of 588.9 ms | `20261106-sort-greedy-prune-heavy` |
-| `sort_curves` | 16,000 curves | 201.3 ms | greedy walk 45.7 ms, 2-opt the rest | `20261106-sort-greedy-prune-heavy` |
-| `shatter_at_crossings` | 16,000 segments | 42.3 ms | probably the Python bridge — no native measurement yet | `20261102-shatter-sweep-heavy` |
-| `redistribute_arc_lengths` | 3,657 output points | 124.3 µs | 87% bridge, 13% algorithm | `comparison.md` |
-| `build_turn_waypoints` | 182 waypoints | 41.45 µs | 98% bridge | `comparison.md` |
-| `point_in_curve` | 16,000 points, 1,000-vertex curve | 8.8 ms | ~84% bridge since the y sweep; was 79.8 ms and 9% bridge before it | `20261116-point_in_curve-yindex-heavy` |
+| function | size | time | where the time goes |
+|---|---|---|---|
+| `sort_points` | 16,000 points | 117.5 ms | greedy walk 15.4 ms, 2-opt the rest; at 64,000 the greedy walk is 62.3 of 619.1 ms |
+| `sort_curves` | 16,000 curves | 200.7 ms | greedy walk 37.9 ms, 2-opt the rest |
+| `shatter_at_crossings` | 16,000 segments | 33.7 ms | probably the Python bridge — no native measurement yet |
+| `redistribute_arc_lengths` | 3,657 output points | 109.1 µs | 83% bridge, 17% algorithm |
+| `build_turn_waypoints` | 182 waypoints | 34.12 µs | 98% bridge |
+| `point_in_curve` | 16,000 points, 1,000-vertex curve | 6.8 ms | 84% bridge at 8,000 points and 79% at 64,000; the native harness has no 16,000 row |
 
-Source files are `benchmarks/results/baseline-windows-amd64-<source>.md`, or
-the file named.
+Sources: `baseline-darwin-x86_64-20261216-heavy` for the times, and
+`comparison-darwin-x86_64-20261216.md` (with `native-darwin-x86_64-20261216.json`)
+for the bridge shares, all in `benchmarks/results/`. Run with Rhino closed;
+the 1-minute load average was 2.0–2.7.
 
 **The one thing to take away:** in both sort functions 2-opt is the expensive
-part again — 77–87% of the call — since the greedy walk stopped re-fetching
-placed points. For the three small functions the algorithm is a rounding error
-beside the wrapper.
+part — 81–90% of the call. For the three small functions the algorithm is a
+rounding error beside the wrapper.
 
 ### Complexity
 
-*Measured* is the growth between the smallest and largest committed size —
-how it behaved over that range on uniform data, not a complexity class.
+*Measured* is the growth between the smallest and largest size in the Mac
+baseline above — how it behaved over that range on uniform data, not a
+complexity class. Through Python unless it says natively.
 *Worst case* is from reading the code, with the input that would reach it.
 
 | function | measured | over | worst case | what reaches it | memory |
 |---|---|---|---|---|---|
-| `sort_points`, greedy | n^1.06 (n^1.12 over the last 4×) | 1k–64k | O(n²) | a subtree is skipped only once *all* its points are placed, so unplaced points left one per leaf across a used region still make a query visit every one of those leaves | O(n) |
-| `sort_points`, greedy + 2-opt | n^1.20 | 1k–64k | O(n²) per pass, ≤ 20 passes | ball queries are as wide as the tour's gaps, so a poor tour with long jumps queries most of it; each applied move also reverses up to n entries | O(n) |
-| `sort_curves`, greedy | n^1.06 | 1k–16k | O(n²) | as for points, over 2n endpoints | O(n) |
-| `sort_curves`, greedy + 2-opt | n^1.18 | 1k–16k | O(n²) per pass, ≤ 20 passes | as for points | O(n) |
-| `shatter_at_crossings` | n^1.09 | 500–16k | O(n²) | bounding boxes that overlap without touching: long segments, dense clusters. On a cross-hatch the output itself is O(n²), so nothing can do better | O(n + k), k = contacts — O(n²) on a cross-hatch |
-| `redistribute_arc_lengths` | linear in output, 4.6 ns per point natively | 102–3,657 out | O(n_out + corners) | — input length does not reach the native side at all | O(n_out) |
-| `build_turn_waypoints` | linear in waypoints, 4.5 ns each natively | 2–182 | O(waypoints) | small `theta_max_deg` on a sharp turn — the count is turn angle over the cap | O(waypoints) |
-| `point_in_curve` | n^1.02 in query points; V^0.26 natively in curve vertices on a convex curve | 1k–64k points, 100–16k vertices | O(n·V) | a curve whose edges share one y band — a sawtooth — keeps most of V active at every query; a convex curve keeps 2 | O(n + V) |
+| `sort_points`, greedy | n^1.03 (n^1.01 over the last 4×) | 1k–64k | O(n²) | a subtree is skipped only once *all* its points are placed, so unplaced points left one per leaf across a used region still make a query visit every one of those leaves | O(n) |
+| `sort_points`, greedy + 2-opt | n^1.19 | 1k–64k | O(n²) per pass, ≤ 20 passes | ball queries are as wide as the tour's gaps, so a poor tour with long jumps queries most of it; each applied move also reverses up to n entries | O(n) |
+| `sort_curves`, greedy | n^1.05 | 1k–16k | O(n²) | as for points, over 2n endpoints | O(n) |
+| `sort_curves`, greedy + 2-opt | n^1.19 | 1k–16k | O(n²) per pass, ≤ 20 passes | as for points | O(n) |
+| `shatter_at_crossings` | n^1.06 | 500–16k | O(n²) | bounding boxes that overlap without touching: long segments, dense clusters. On a cross-hatch the output itself is O(n²), so nothing can do better | O(n + k), k = contacts — O(n²) on a cross-hatch |
+| `redistribute_arc_lengths` | linear in output, 4.9–5.1 ns per point natively | 102–3,657 out | O(n_out + corners) | — input length does not reach the native side at all | O(n_out) |
+| `build_turn_waypoints` | linear in waypoints, 3.4 ns each natively (least squares over 12 cases) | 2–182 | O(waypoints) | small `theta_max_deg` on a sharp turn — the count is turn angle over the cap | O(waypoints) |
+| `point_in_curve` | n^1.04 natively in query points; V^0.14 natively in curve vertices on a convex curve | 1k–64k points, 100–16k vertices | O(n·V) | a curve whose edges share one y band — a sawtooth — keeps most of V active at every query; a convex curve keeps 2 | O(n + V) |
 
 **Other input shapes**, for the sorts — the same baseline also runs the
 synthetic fixtures. The hardest clustering measured costs up to 16% more than
-uniform at the top size: `sort_points` 680.8 against 588.9 ms at 64,000
+uniform at the top size: `sort_points` 719.9 against 619.1 ms at 64,000
 (`clustered_1000x`), while `sort_curves` on `clustered_100x` is level with
-uniform (201.8 against 201.3 ms at 16,000). Already-sorted input is far cheaper
-— `sort_curves` on `zigzag` takes 42.1 ms at 16,000 — so existing order is
+uniform (202.3 against 200.7 ms at 16,000). Already-sorted input is far cheaper
+— `sort_curves` on `zigzag` takes 35.7 ms at 16,000 — so existing order is
 detected. Shatter,
 redistribute and the turn builder have been measured on uniform data only.
 
@@ -240,8 +250,36 @@ four or five. The travel figures carry none — they are deterministic, and the
 50,000 pruned tour reproduces `sort_curves_convergence`'s converged value to the
 digit from a separate run.
 
-Headline sort timings and growth rates are in *At a glance* above, from
-`baseline-windows-amd64-20260915-heavy`.
+Headline sort timings and growth rates are in *At a glance* above, from the
+Mac baseline `baseline-darwin-x86_64-20261216-heavy`; everything else in this
+section is Windows.
+
+## 2-opt three ways — exhaustive, windowed, pruned
+
+On the Mac, idle. `sort_curves`' three 2-opt searches on the same inputs and
+the same greedy start: exhaustive and windowed built from
+`native/archive/sort_curves_v2_with_windowed_2opt.cpp`, pruned from the current
+source. Native, 2-opt phase only, 20 passes, `make_segments` seeds 1–3; means
+over the seeds. Travel against exhaustive on the same seed:
+
+| n | windowed | pruned | 2-opt time, exhaustive / windowed / pruned | pairs checked, exhaustive / windowed / pruned |
+|---|---|---|---|---|
+| 1,000 | −0.19% | −1.27% | 21.7 / 200.1 / 5.4 ms | 2,824,839 / 1,986,016 / 5,172 |
+| 2,000 | +1.04% | +0.46% | 108.6 / 898.9 / 13.3 ms | 13,979,007 / 7,948,035 / 12,897 |
+| 5,000 | −0.28% | −0.67% | 1.01 / 6.68 / 0.043 s | 124,925,010 / 49,690,089 / 42,413 |
+| 12,000 | +2.41% | −0.74% | 9.15 / 17.28 / 0.130 s | 887,778,012 / 119,270,137 / 109,048 |
+| 25,000 | +7.86% | −0.33% | 53.8 / 36.7 / 0.390 s | 4,999,400,016 / 248,490,214 / 274,439 |
+| 50,000 | +13.84% | −0.20% | 248.3 / 78.4 / 1.27 s | 22,915,291,685 / 496,990,362 / 615,021 |
+
+Pruned 2-opt time grows as n^1.37 (least squares over the six sizes; per seed
+1.34–1.43), exhaustive as n^2.41, windowed as n^1.50. Windowed stops at the
+20-pass cap at every n ≥ 5,000, and exhaustive at 50,000 seed 3, so those are
+tours after 20 passes, not converged ones. Pruned is shorter than exhaustive in
+16 of 18 seed pairs, longer at 2,000 seeds 2 and 3.
+
+Source: `benchmarks/results/sort_curves_two_opt_three_way/20261216-darwin-x86_64-idle/`,
+min–max per cell in its `summary.md`. The seed-1 travel at 25,000 and 50,000
+reproduces the Windows `sort_curves_passes` and `prune_check` runs to the digit.
 
 ## The sort greedy walk with live counts — from quadratic to near-linear
 

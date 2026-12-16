@@ -1,0 +1,4197 @@
+{
+  "env": {
+    "timestamp": "2026-12-16T23:10:28",
+    "system": "Darwin",
+    "release": "22.5.0",
+    "machine": "x86_64",
+    "processor": "i386",
+    "toolchain_expected": "clang++",
+    "python": "3.11.9",
+    "binary": {
+      "name": "pica_core.dylib",
+      "present": true,
+      "size_bytes": 1006892,
+      "sha256_prefix": "97062e7dcf0de11e",
+      "mtime": "2026-12-09T23:05:24"
+    }
+  },
+  "heavy": true,
+  "records": [
+    {
+      "group": "sort_points",
+      "name": "uniform_greedy_n1000",
+      "axis": {
+        "data": "uniform",
+        "n": 1000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0008609200594946742,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_greedy_n2000",
+      "axis": {
+        "data": "uniform",
+        "n": 2000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0015280990628525615,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_greedy_n4000",
+      "axis": {
+        "data": "uniform",
+        "n": 4000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.002865663031116128,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_greedy_n8000",
+      "axis": {
+        "data": "uniform",
+        "n": 8000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.006137149059213698,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_greedy_n16000",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.01541742798872292,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_greedy_n32000",
+      "axis": {
+        "data": "uniform",
+        "n": 32000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.02888488699682057,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_greedy_n64000",
+      "axis": {
+        "data": "uniform",
+        "n": 64000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.06225067097693682,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_greedy_n1000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 1000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0009269240545108914,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_greedy_n2000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 2000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0018399689579382539,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_greedy_n4000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 4000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.003330133040435612,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_greedy_n8000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 8000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.006689966889098287,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_greedy_n16000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 16000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.015867584035731852,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_greedy_n32000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 32000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.030498500913381577,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_greedy_n64000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 64000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.067809943924658,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_greedy_n1000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 1000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0008878960506990552,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_greedy_n2000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 2000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0017647170461714268,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_greedy_n4000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 4000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.003136361949145794,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_greedy_n8000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 8000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.006469979067333043,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_greedy_n16000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.014388886047527194,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_greedy_n32000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 32000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.028578486992046237,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_greedy_n64000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 64000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.06407327798660845,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_greedy_n1000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 1000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0008450080640614033,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_greedy_n2000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 2000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0016431249678134918,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_greedy_n4000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 4000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0029875979525968432,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_greedy_n8000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 8000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.006069411989301443,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_greedy_n16000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 16000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.014321006019599736,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_greedy_n32000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 32000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.028721772017888725,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_greedy_n64000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 64000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.06272334500681609,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_greedy_n1000",
+      "axis": {
+        "data": "grid",
+        "n": 1000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0008441020036116242,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_greedy_n2000",
+      "axis": {
+        "data": "grid",
+        "n": 2000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0014850450679659843,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_greedy_n4000",
+      "axis": {
+        "data": "grid",
+        "n": 4000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.002992606023326516,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_greedy_n8000",
+      "axis": {
+        "data": "grid",
+        "n": 8000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.006510421051643789,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_greedy_n16000",
+      "axis": {
+        "data": "grid",
+        "n": 16000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.015015398035757244,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_greedy_n32000",
+      "axis": {
+        "data": "grid",
+        "n": 32000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.028322616941295564,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_greedy_n64000",
+      "axis": {
+        "data": "grid",
+        "n": 64000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.05978834396228194,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_greedy_n1000",
+      "axis": {
+        "data": "zigzag",
+        "n": 1000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0009361159754917026,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_greedy_n2000",
+      "axis": {
+        "data": "zigzag",
+        "n": 2000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0018049739301204681,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_greedy_n4000",
+      "axis": {
+        "data": "zigzag",
+        "n": 4000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0034186969278380275,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_greedy_n8000",
+      "axis": {
+        "data": "zigzag",
+        "n": 8000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0059489329578354955,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_greedy_n16000",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.013291353010572493,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_greedy_n32000",
+      "axis": {
+        "data": "zigzag",
+        "n": 32000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.02365836303215474,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_greedy_n64000",
+      "axis": {
+        "data": "zigzag",
+        "n": 64000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.04878337006084621,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_greedy_n1000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 1000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0008013619808480144,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_greedy_n2000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 2000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0014346910174936056,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_greedy_n4000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 4000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.002966000000014901,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_greedy_n8000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 8000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.005819624988362193,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_greedy_n16000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 16000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.012668194016441703,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_greedy_n32000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 32000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.025007645948790014,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_greedy_n64000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 64000,
+        "two_opt": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.04897062503732741,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_2opt_n1000",
+      "axis": {
+        "data": "uniform",
+        "n": 1000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.004336655023507774,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_2opt_n2000",
+      "axis": {
+        "data": "uniform",
+        "n": 2000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.010686996043659747,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_2opt_n4000",
+      "axis": {
+        "data": "uniform",
+        "n": 4000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.019255680963397026,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_2opt_n8000",
+      "axis": {
+        "data": "uniform",
+        "n": 8000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.05704456497915089,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_2opt_n16000",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.11747506004758179,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_2opt_n32000",
+      "axis": {
+        "data": "uniform",
+        "n": 32000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.274488772964105,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "uniform_2opt_n64000",
+      "axis": {
+        "data": "uniform",
+        "n": 64000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.6191392110195011,
+      "reps": 4
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_2opt_n1000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 1000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.005774796940386295,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_2opt_n2000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 2000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.010918444022536278,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_2opt_n4000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 4000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.033714232966303825,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_2opt_n8000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 8000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.07559207594022155,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_2opt_n16000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 16000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.1593820849666372,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_2opt_n32000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 32000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.33411867602262646,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_1000x_2opt_n64000",
+      "axis": {
+        "data": "clustered_1000x",
+        "n": 64000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.719933456974104,
+      "reps": 3
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_2opt_n1000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 1000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.005351453903131187,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_2opt_n2000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 2000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.010437801014631987,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_2opt_n4000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 4000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.03037469193805009,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_2opt_n8000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 8000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.06337958504445851,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_2opt_n16000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.14125744602642953,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_2opt_n32000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 32000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.2922364039113745,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_100x_2opt_n64000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 64000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.6434461360331625,
+      "reps": 4
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_2opt_n1000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 1000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.006584828021004796,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_2opt_n2000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 2000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.008371898089535534,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_2opt_n4000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 4000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.02268547296989709,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_2opt_n8000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 8000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.05806411197409034,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_2opt_n16000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 16000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.12470598903018981,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_2opt_n32000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 32000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.25503622204996645,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "clustered_10x_2opt_n64000",
+      "axis": {
+        "data": "clustered_10x",
+        "n": 64000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.6230270899832249,
+      "reps": 4
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_2opt_n1000",
+      "axis": {
+        "data": "grid",
+        "n": 1000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.004776762914843857,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_2opt_n2000",
+      "axis": {
+        "data": "grid",
+        "n": 2000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.008112565032206476,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_2opt_n4000",
+      "axis": {
+        "data": "grid",
+        "n": 4000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.019319030921906233,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_2opt_n8000",
+      "axis": {
+        "data": "grid",
+        "n": 8000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.05734083894640207,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_2opt_n16000",
+      "axis": {
+        "data": "grid",
+        "n": 16000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.11172402498777956,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_2opt_n32000",
+      "axis": {
+        "data": "grid",
+        "n": 32000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.2512824989389628,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "grid_2opt_n64000",
+      "axis": {
+        "data": "grid",
+        "n": 64000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.5105310829821974,
+      "reps": 4
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_2opt_n1000",
+      "axis": {
+        "data": "zigzag",
+        "n": 1000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.004830318037420511,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_2opt_n2000",
+      "axis": {
+        "data": "zigzag",
+        "n": 2000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.009639475960284472,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_2opt_n4000",
+      "axis": {
+        "data": "zigzag",
+        "n": 4000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.021825660951435566,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_2opt_n8000",
+      "axis": {
+        "data": "zigzag",
+        "n": 8000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.04391328897327185,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_2opt_n16000",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.11622324003838003,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_2opt_n32000",
+      "axis": {
+        "data": "zigzag",
+        "n": 32000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.23874309996608645,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_2opt_n64000",
+      "axis": {
+        "data": "zigzag",
+        "n": 64000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.453010817989707,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_2opt_n1000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 1000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.003772340016439557,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_2opt_n2000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 2000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.00930075696669519,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_2opt_n4000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 4000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.02218481502495706,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_2opt_n8000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 8000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.05083811900112778,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_2opt_n16000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 16000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.12371341104153544,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_2opt_n32000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 32000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.23990743001922965,
+      "reps": 5
+    },
+    {
+      "group": "sort_points",
+      "name": "zigzag_s10_2opt_n64000",
+      "axis": {
+        "data": "zigzag_s10",
+        "n": 64000,
+        "two_opt": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.4563590839970857,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_greedy_n1000",
+      "axis": {
+        "data": "uniform",
+        "n": 1000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.002040511928498745,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_greedy_n4000",
+      "axis": {
+        "data": "uniform",
+        "n": 4000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.008491926011629403,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_greedy_n8000",
+      "axis": {
+        "data": "uniform",
+        "n": 8000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.017945450032129884,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_greedy_n12000",
+      "axis": {
+        "data": "uniform",
+        "n": 12000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.026771014905534685,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_greedy_n16000",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.037886408041231334,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "clustered_100x_greedy_n1000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 1000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.002143915044143796,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "clustered_100x_greedy_n4000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 4000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.008695887983776629,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "clustered_100x_greedy_n8000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 8000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.017959015094675124,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "clustered_100x_greedy_n12000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 12000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.02813578594941646,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "clustered_100x_greedy_n16000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.03750208695419133,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "zigzag_greedy_n1000",
+      "axis": {
+        "data": "zigzag",
+        "n": 1000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.002255211933515966,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "zigzag_greedy_n4000",
+      "axis": {
+        "data": "zigzag",
+        "n": 4000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.00834341999143362,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "zigzag_greedy_n8000",
+      "axis": {
+        "data": "zigzag",
+        "n": 8000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.01663173793349415,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "zigzag_greedy_n12000",
+      "axis": {
+        "data": "zigzag",
+        "n": 12000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.02335341996513307,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "zigzag_greedy_n16000",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "two_opt": false,
+        "if_flip": true
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.030415114015340805,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_2opt_n1000",
+      "axis": {
+        "data": "uniform",
+        "n": 1000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.007310559041798115,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_2opt_n4000",
+      "axis": {
+        "data": "uniform",
+        "n": 4000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.03521070908755064,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_2opt_n8000",
+      "axis": {
+        "data": "uniform",
+        "n": 8000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.08377788204234093,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_2opt_n12000",
+      "axis": {
+        "data": "uniform",
+        "n": 12000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.13438148400746286,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_2opt_n16000",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.20068925095256418,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "clustered_100x_2opt_n1000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 1000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.007656646892428398,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "clustered_100x_2opt_n4000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 4000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.04358236899133772,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "clustered_100x_2opt_n8000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 8000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.09328244510106742,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "clustered_100x_2opt_n12000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 12000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.14621459203772247,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "clustered_100x_2opt_n16000",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.20233862905297428,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "zigzag_2opt_n1000",
+      "axis": {
+        "data": "zigzag",
+        "n": 1000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.007949270075187087,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "zigzag_2opt_n4000",
+      "axis": {
+        "data": "zigzag",
+        "n": 4000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.03453690803144127,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "zigzag_2opt_n8000",
+      "axis": {
+        "data": "zigzag",
+        "n": 8000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0863936539972201,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "zigzag_2opt_n12000",
+      "axis": {
+        "data": "zigzag",
+        "n": 12000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.10432698403019458,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "zigzag_2opt_n16000",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "two_opt": true,
+        "if_flip": true,
+        "two_opt_path": "pruned"
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.03565152897499502,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_fixeddir_n1000",
+      "axis": {
+        "data": "uniform",
+        "n": 1000,
+        "two_opt": "skipped (if_flip=False)",
+        "if_flip": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.0022440520115196705,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_fixeddir_n8000",
+      "axis": {
+        "data": "uniform",
+        "n": 8000,
+        "two_opt": "skipped (if_flip=False)",
+        "if_flip": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.017265982925891876,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves",
+      "name": "uniform_fixeddir_n16000",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "two_opt": "skipped (if_flip=False)",
+        "if_flip": false
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": null,
+      "best_seconds": 0.03664546005893499,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "uniform_n16000_p1",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "max_passes": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 80523.7
+      },
+      "best_seconds": 0.0663945599226281,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "uniform_n16000_p2",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "max_passes": 2
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 74044.4
+      },
+      "best_seconds": 0.09823381900787354,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "uniform_n16000_p3",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "max_passes": 3
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 70258.5
+      },
+      "best_seconds": 0.1175397039623931,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "uniform_n16000_p5",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "max_passes": 5
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 66977.9
+      },
+      "best_seconds": 0.14908174006268382,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "uniform_n16000_p10",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "max_passes": 10
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 65522.3
+      },
+      "best_seconds": 0.20336907601449639,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "uniform_n16000_p20",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 65430.6
+      },
+      "best_seconds": 0.27148778992705047,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "uniform_n16000_p30",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "max_passes": 30
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 65430.6
+      },
+      "best_seconds": 0.2694231419591233,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "uniform_n16000_p50",
+      "axis": {
+        "data": "uniform",
+        "n": 16000,
+        "max_passes": 50
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 65430.6
+      },
+      "best_seconds": 0.26870882406365126,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "clustered_100x_n16000_p1",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "max_passes": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 65940.5
+      },
+      "best_seconds": 0.06801490497309715,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "clustered_100x_n16000_p2",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "max_passes": 2
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 59996.6
+      },
+      "best_seconds": 0.09451391303446144,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "clustered_100x_n16000_p3",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "max_passes": 3
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 57227.6
+      },
+      "best_seconds": 0.11575264402199537,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "clustered_100x_n16000_p5",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "max_passes": 5
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 54960.0
+      },
+      "best_seconds": 0.1476756369229406,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "clustered_100x_n16000_p10",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "max_passes": 10
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 54389.2
+      },
+      "best_seconds": 0.2021107200998813,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "clustered_100x_n16000_p20",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 54362.7
+      },
+      "best_seconds": 0.25362236495129764,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "clustered_100x_n16000_p30",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "max_passes": 30
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 54362.7
+      },
+      "best_seconds": 0.2566451890161261,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "clustered_100x_n16000_p50",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 16000,
+        "max_passes": 50
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 54362.7
+      },
+      "best_seconds": 0.2551264539361,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "zigzag_n16000_p1",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "max_passes": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 8941.2
+      },
+      "best_seconds": 0.036372959963046014,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "zigzag_n16000_p2",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "max_passes": 2
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 8941.2
+      },
+      "best_seconds": 0.03612316492944956,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "zigzag_n16000_p3",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "max_passes": 3
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 8941.2
+      },
+      "best_seconds": 0.03578003903385252,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "zigzag_n16000_p5",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "max_passes": 5
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 8941.2
+      },
+      "best_seconds": 0.035984558053314686,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "zigzag_n16000_p10",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "max_passes": 10
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 8941.2
+      },
+      "best_seconds": 0.03566818905528635,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "zigzag_n16000_p20",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 8941.2
+      },
+      "best_seconds": 0.03612267703283578,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "zigzag_n16000_p30",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "max_passes": 30
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 8941.2
+      },
+      "best_seconds": 0.03606756299268454,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "zigzag_n16000_p50",
+      "axis": {
+        "data": "zigzag",
+        "n": 16000,
+        "max_passes": 50
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 8941.2
+      },
+      "best_seconds": 0.036284758942201734,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "generated_uniform_n50000_p1",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 50000,
+        "max_passes": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 137826.2
+      },
+      "best_seconds": 0.3780759619548917,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "generated_uniform_n50000_p2",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 50000,
+        "max_passes": 2
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 125808.3
+      },
+      "best_seconds": 0.5776646300218999,
+      "reps": 4
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "generated_uniform_n50000_p3",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 50000,
+        "max_passes": 3
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 119364.5
+      },
+      "best_seconds": 0.7277899750042707,
+      "reps": 3
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "generated_uniform_n50000_p5",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 50000,
+        "max_passes": 5
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 113485.6
+      },
+      "best_seconds": 0.9074739079223946,
+      "reps": 3
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "generated_uniform_n50000_p10",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 50000,
+        "max_passes": 10
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 111079.6
+      },
+      "best_seconds": 1.1030860849423334,
+      "reps": 2
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "generated_uniform_n50000_p20",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 50000,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 110916.8
+      },
+      "best_seconds": 1.3868580150883645,
+      "reps": 2
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "generated_uniform_n50000_p30",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 50000,
+        "max_passes": 30
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 110916.8
+      },
+      "best_seconds": 1.3882208940340206,
+      "reps": 2
+    },
+    {
+      "group": "sort_curves_convergence",
+      "name": "generated_uniform_n50000_p50",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 50000,
+        "max_passes": 50
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 110916.8
+      },
+      "best_seconds": 1.374576097005047,
+      "reps": 2
+    },
+    {
+      "group": "sort_curves_prune_check",
+      "name": "generated_n16000_s1",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 1,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 65204.3
+      },
+      "best_seconds": 0.24550944508519024,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_prune_check",
+      "name": "generated_n16000_s2",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 2,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 65667.1
+      },
+      "best_seconds": 0.24569759203586727,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_prune_check",
+      "name": "generated_n16000_s3",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 3,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 64851.9
+      },
+      "best_seconds": 0.22731459699571133,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_prune_check",
+      "name": "generated_n16000_s4",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 4,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 65572.5
+      },
+      "best_seconds": 0.25669341697357595,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_prune_check",
+      "name": "generated_n16000_s5",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 5,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 65675.9
+      },
+      "best_seconds": 0.26309535396285355,
+      "reps": 5
+    },
+    {
+      "group": "sort_curves_prune_check",
+      "name": "generated_n50000_s1",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 50000,
+        "seed": 1,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 110916.8
+      },
+      "best_seconds": 1.4623505589552224,
+      "reps": 2
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "uniform_n64000_p1",
+      "axis": {
+        "data": "uniform",
+        "n": 64000,
+        "max_passes": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 212508.8
+      },
+      "best_seconds": 0.17672965698875487,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "uniform_n64000_p2",
+      "axis": {
+        "data": "uniform",
+        "n": 64000,
+        "max_passes": 2
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 201567.2
+      },
+      "best_seconds": 0.2851161810103804,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "uniform_n64000_p3",
+      "axis": {
+        "data": "uniform",
+        "n": 64000,
+        "max_passes": 3
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 197231.6
+      },
+      "best_seconds": 0.34328418190125376,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "uniform_n64000_p5",
+      "axis": {
+        "data": "uniform",
+        "n": 64000,
+        "max_passes": 5
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 194106.6
+      },
+      "best_seconds": 0.4323979279724881,
+      "reps": 4
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "uniform_n64000_p10",
+      "axis": {
+        "data": "uniform",
+        "n": 64000,
+        "max_passes": 10
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 193309.5
+      },
+      "best_seconds": 0.630142092006281,
+      "reps": 4
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "uniform_n64000_p20",
+      "axis": {
+        "data": "uniform",
+        "n": 64000,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 193309.5
+      },
+      "best_seconds": 0.6670977500034496,
+      "reps": 3
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "uniform_n64000_p30",
+      "axis": {
+        "data": "uniform",
+        "n": 64000,
+        "max_passes": 30
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 193309.5
+      },
+      "best_seconds": 0.6886021370301023,
+      "reps": 3
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "clustered_100x_n64000_p1",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 64000,
+        "max_passes": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 162877.9
+      },
+      "best_seconds": 0.16014960606116802,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "clustered_100x_n64000_p2",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 64000,
+        "max_passes": 2
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 154679.3
+      },
+      "best_seconds": 0.2641046780627221,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "clustered_100x_n64000_p3",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 64000,
+        "max_passes": 3
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 151428.3
+      },
+      "best_seconds": 0.3315414469689131,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "clustered_100x_n64000_p5",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 64000,
+        "max_passes": 5
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 149327.2
+      },
+      "best_seconds": 0.4341941709863022,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "clustered_100x_n64000_p10",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 64000,
+        "max_passes": 10
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 148939.6
+      },
+      "best_seconds": 0.657353822956793,
+      "reps": 3
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "clustered_100x_n64000_p20",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 64000,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 148939.6
+      },
+      "best_seconds": 0.6991991210961714,
+      "reps": 3
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "clustered_100x_n64000_p30",
+      "axis": {
+        "data": "clustered_100x",
+        "n": 64000,
+        "max_passes": 30
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 148939.6
+      },
+      "best_seconds": 0.7079323320649564,
+      "reps": 3
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "zigzag_n64000_p1",
+      "axis": {
+        "data": "zigzag",
+        "n": 64000,
+        "max_passes": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 285904.9
+      },
+      "best_seconds": 0.1157066390151158,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "zigzag_n64000_p2",
+      "axis": {
+        "data": "zigzag",
+        "n": 64000,
+        "max_passes": 2
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 273444.8
+      },
+      "best_seconds": 0.17947074200492352,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "zigzag_n64000_p3",
+      "axis": {
+        "data": "zigzag",
+        "n": 64000,
+        "max_passes": 3
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 268374.5
+      },
+      "best_seconds": 0.2207812019623816,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "zigzag_n64000_p5",
+      "axis": {
+        "data": "zigzag",
+        "n": 64000,
+        "max_passes": 5
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 265843.5
+      },
+      "best_seconds": 0.28831996698863804,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "zigzag_n64000_p10",
+      "axis": {
+        "data": "zigzag",
+        "n": 64000,
+        "max_passes": 10
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 265167.0
+      },
+      "best_seconds": 0.4571129949763417,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "zigzag_n64000_p20",
+      "axis": {
+        "data": "zigzag",
+        "n": 64000,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 265138.3
+      },
+      "best_seconds": 0.555926752043888,
+      "reps": 4
+    },
+    {
+      "group": "sort_points_convergence",
+      "name": "zigzag_n64000_p30",
+      "axis": {
+        "data": "zigzag",
+        "n": 64000,
+        "max_passes": 30
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 265138.3
+      },
+      "best_seconds": 0.557575223967433,
+      "reps": 4
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n16000_s1",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 1,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 97198.0
+      },
+      "best_seconds": 0.12384479306638241,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n16000_s2",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 2,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 96631.1
+      },
+      "best_seconds": 0.13380330591462553,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n16000_s3",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 3,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 96912.9
+      },
+      "best_seconds": 0.12567757908254862,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n16000_s4",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 4,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 96644.3
+      },
+      "best_seconds": 0.1264391849981621,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n16000_s5",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 16000,
+        "seed": 5,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 97115.4
+      },
+      "best_seconds": 0.1146830280777067,
+      "reps": 5
+    },
+    {
+      "group": "sort_points_prune_check",
+      "name": "generated_n64000_s1",
+      "axis": {
+        "data": "generated_uniform",
+        "n": 64000,
+        "seed": 1,
+        "max_passes": 20
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "travel": 193358.1
+      },
+      "best_seconds": 0.6620063739828765,
+      "reps": 4
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "input_n101",
+      "axis": {
+        "input_n": 101,
+        "band": "2-8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 367
+      },
+      "best_seconds": 1.9009923562407494e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "input_n1001",
+      "axis": {
+        "input_n": 1001,
+        "band": "2-8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 367
+      },
+      "best_seconds": 1.915707252919674e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "input_n10001",
+      "axis": {
+        "input_n": 10001,
+        "band": "2-8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 367
+      },
+      "best_seconds": 2.002296969294548e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "input_n100001",
+      "axis": {
+        "input_n": 100001,
+        "band": "2-8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 367
+      },
+      "best_seconds": 2.3733009584248066e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "band_8_20",
+      "axis": {
+        "input_n": 10001,
+        "band": "8-20",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 102
+      },
+      "best_seconds": 7.3070405051112175e-06,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "band_2_8",
+      "axis": {
+        "input_n": 10001,
+        "band": "2-8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 367
+      },
+      "best_seconds": 1.5186960808932781e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "band_0.5_2",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1464
+      },
+      "best_seconds": 4.6135042794048786e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "band_0.2_0.8",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.2-0.8",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 3657
+      },
+      "best_seconds": 0.00010913598816841841,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "corners_0",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1464
+      },
+      "best_seconds": 4.661106504499912e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "corners_10",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 10,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1465
+      },
+      "best_seconds": 5.401694215834141e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "corners_100",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 100,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1462
+      },
+      "best_seconds": 7.526890840381384e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "corners_1000",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 1000,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1557
+      },
+      "best_seconds": 0.00030046096071600914,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "mode0",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 0,
+        "mode": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1464
+      },
+      "best_seconds": 4.647101741284132e-05,
+      "reps": 5
+    },
+    {
+      "group": "redistribute_arc_lengths",
+      "name": "mode1",
+      "axis": {
+        "input_n": 10001,
+        "band": "0.5-2",
+        "corners": 0,
+        "mode": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 714
+      },
+      "best_seconds": 2.68969452008605e-05,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "straight_theta30",
+      "axis": {
+        "geometry": "straight",
+        "theta_max_deg": 30.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 2
+      },
+      "best_seconds": 0.010849922080524266,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "straight_theta10",
+      "axis": {
+        "geometry": "straight",
+        "theta_max_deg": 10.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 2
+      },
+      "best_seconds": 0.010802907054312527,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "straight_theta5",
+      "axis": {
+        "geometry": "straight",
+        "theta_max_deg": 5.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 2
+      },
+      "best_seconds": 0.011369268991984427,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "straight_theta1",
+      "axis": {
+        "geometry": "straight",
+        "theta_max_deg": 1.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 2
+      },
+      "best_seconds": 0.012039597029797733,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "right_angle_theta30",
+      "axis": {
+        "geometry": "right_angle",
+        "theta_max_deg": 30.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 6
+      },
+      "best_seconds": 0.01177916198503226,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "right_angle_theta10",
+      "axis": {
+        "geometry": "right_angle",
+        "theta_max_deg": 10.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 12
+      },
+      "best_seconds": 0.013848553062416613,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "right_angle_theta5",
+      "axis": {
+        "geometry": "right_angle",
+        "theta_max_deg": 5.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 20
+      },
+      "best_seconds": 0.0172084680525586,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "right_angle_theta1",
+      "axis": {
+        "geometry": "right_angle",
+        "theta_max_deg": 1.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 92
+      },
+      "best_seconds": 0.03841798007488251,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "hairpin_theta30",
+      "axis": {
+        "geometry": "hairpin",
+        "theta_max_deg": 30.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 8
+      },
+      "best_seconds": 0.012370266020298004,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "hairpin_theta10",
+      "axis": {
+        "geometry": "hairpin",
+        "theta_max_deg": 10.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 20
+      },
+      "best_seconds": 0.016032975050620735,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "hairpin_theta5",
+      "axis": {
+        "geometry": "hairpin",
+        "theta_max_deg": 5.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 38
+      },
+      "best_seconds": 0.021364269079640508,
+      "reps": 5
+    },
+    {
+      "group": "build_turn_waypoints",
+      "name": "hairpin_theta1",
+      "axis": {
+        "geometry": "hairpin",
+        "theta_max_deg": 1.0
+      },
+      "batch": 2000,
+      "skipped": false,
+      "observed": {
+        "out_n": 182
+      },
+      "best_seconds": 0.06824708299245685,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n500",
+      "axis": {
+        "n": 500,
+        "extent": 707,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 520,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.0008522020652890205,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n1000",
+      "axis": {
+        "n": 1000,
+        "extent": 1000,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1037,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.0017934259958565235,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n2000",
+      "axis": {
+        "n": 2000,
+        "extent": 1414,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 2090,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.003863326972350478,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n4000",
+      "axis": {
+        "n": 4000,
+        "extent": 2000,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 4160,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.008148833992891014,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n8000",
+      "axis": {
+        "n": 8000,
+        "extent": 2828,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 8342,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.016507472028024495,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "n16000",
+      "axis": {
+        "n": 16000,
+        "extent": 4000,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 16663,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.03374204004649073,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "extent2000",
+      "axis": {
+        "n": 2000,
+        "extent": 2000,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 2046,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.003937009023502469,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "extent1000",
+      "axis": {
+        "n": 2000,
+        "extent": 1000,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 2153,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.0038808550452813506,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "extent500",
+      "axis": {
+        "n": 2000,
+        "extent": 500,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 2584,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.004425899009220302,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "extent250",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 3820,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.0062848590314388275,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "extent125",
+      "axis": {
+        "n": 2000,
+        "extent": 125,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 4721,
+        "vanished": 30,
+        "regrew": 0
+      },
+      "best_seconds": 0.00886555202305317,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "polyline_self0",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "polyline",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 3327,
+        "vanished": 1,
+        "regrew": 0
+      },
+      "best_seconds": 0.005849246052093804,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "polyline_self1",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "polyline",
+        "self_x": 1,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 3659,
+        "vanished": 1,
+        "regrew": 0
+      },
+      "best_seconds": 0.006801376934163272,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "gap0",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 5053,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.006991944974288344,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "gap2",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 3820,
+        "vanished": 0,
+        "regrew": 0
+      },
+      "best_seconds": 0.006313640042208135,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "gap8",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 8.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 1991,
+        "vanished": 277,
+        "regrew": 0
+      },
+      "best_seconds": 0.004887814982794225,
+      "reps": 5
+    },
+    {
+      "group": "shatter_at_crossings",
+      "name": "gap32",
+      "axis": {
+        "n": 2000,
+        "extent": 250,
+        "shape": "loose",
+        "self_x": 0,
+        "gap": 32.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "out_n": 709,
+        "vanished": 1291,
+        "regrew": 0
+      },
+      "best_seconds": 0.003957751905545592,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n1000",
+      "axis": {
+        "n": 1000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 1000,
+        "outside": 197,
+        "coincident": 0,
+        "inside": 803,
+        "status": 0
+      },
+      "best_seconds": 0.000710106105543673,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n2000",
+      "axis": {
+        "n": 2000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 2000,
+        "outside": 390,
+        "coincident": 0,
+        "inside": 1610,
+        "status": 0
+      },
+      "best_seconds": 0.0011432759929448366,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n4000",
+      "axis": {
+        "n": 4000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 4000,
+        "outside": 841,
+        "coincident": 0,
+        "inside": 3159,
+        "status": 0
+      },
+      "best_seconds": 0.0019431120017543435,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n8000",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.003577657975256443,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n16000",
+      "axis": {
+        "n": 16000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 16000,
+        "outside": 3362,
+        "coincident": 0,
+        "inside": 12638,
+        "status": 0
+      },
+      "best_seconds": 0.0067871620412915945,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n32000",
+      "axis": {
+        "n": 32000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 32000,
+        "outside": 6745,
+        "coincident": 0,
+        "inside": 25255,
+        "status": 0
+      },
+      "best_seconds": 0.013730580918490887,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "n64000",
+      "axis": {
+        "n": 64000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 64000,
+        "outside": 13559,
+        "coincident": 0,
+        "inside": 50441,
+        "status": 0
+      },
+      "best_seconds": 0.027872466016560793,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "v100",
+      "axis": {
+        "n": 8000,
+        "v": 100,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 7995,
+        "outside": 1679,
+        "coincident": 0,
+        "inside": 6321,
+        "status": 0
+      },
+      "best_seconds": 0.0032939219381660223,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "v250",
+      "axis": {
+        "n": 8000,
+        "v": 250,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 7997,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.003356641042046249,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "v1000",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.003911973093636334,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "v4000",
+      "axis": {
+        "n": 8000,
+        "v": 4000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.005109500954858959,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "v16000",
+      "axis": {
+        "n": 8000,
+        "v": 16000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.008687902009114623,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "where_uniform",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.003506553010083735,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "where_spread",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "spread",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 872,
+        "outside": 7305,
+        "coincident": 0,
+        "inside": 695,
+        "status": 0
+      },
+      "best_seconds": 0.003214556025341153,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "where_inside",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "inside",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 0,
+        "coincident": 0,
+        "inside": 8000,
+        "status": 0
+      },
+      "best_seconds": 0.0033884079894050956,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "where_outside",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "outside",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 0,
+        "outside": 8000,
+        "coincident": 0,
+        "inside": 0,
+        "status": 0
+      },
+      "best_seconds": 0.00300774397328496,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "shape_circle",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.003548447974026203,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "shape_comb",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "comb",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1998,
+        "coincident": 0,
+        "inside": 6002,
+        "status": 0
+      },
+      "best_seconds": 0.02634064294397831,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "tol0",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 0.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1675,
+        "coincident": 0,
+        "inside": 6325,
+        "status": 0
+      },
+      "best_seconds": 0.003755219979211688,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "tol1",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 1.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1643,
+        "coincident": 65,
+        "inside": 6292,
+        "status": 0
+      },
+      "best_seconds": 0.0038761571049690247,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "tol10",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 10.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 1412,
+        "coincident": 562,
+        "inside": 6026,
+        "status": 0
+      },
+      "best_seconds": 0.004378805053420365,
+      "reps": 5
+    },
+    {
+      "group": "point_in_curve",
+      "name": "tol100",
+      "axis": {
+        "n": 8000,
+        "v": 1000,
+        "shape": "circle",
+        "where": "uniform",
+        "tol": 100.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "scanned": 8000,
+        "outside": 223,
+        "coincident": 4228,
+        "inside": 3549,
+        "status": 0
+      },
+      "best_seconds": 0.0075152149656787515,
+      "reps": 5
+    }
+  ]
+}
