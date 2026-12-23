@@ -14,12 +14,20 @@ from pica_core.geometry_utils import (
     PIC_OUTSIDE,
     SHATTER_FIRST_GUESS,
     build_turn_waypoints_native,
+    hatch_along_native,
+    hatch_region_native,
+    plan_coverage_along_native,
+    plan_coverage_native,
+    plan_coverage_outside_along_native,
+    plan_coverage_outside_native,
     point_in_curve_native,
     redistribute_arc_lengths_native,
+    resample_on_lattice_native,
     shatter_at_crossings_native,
     sort_curves_native,
     sort_points_native,
 )
+from pica_core.coverage_path import TRAVEL
 
 
 # --------------------------------------------------------------------------
@@ -956,10 +964,292 @@ def _point_in_curve_cases():
     return cases
 
 
+# --- coverage: hatch, the four plans, and resample on lattice -----------------
+# One region for all of them: a COVER_L square plate with an h x h grid of
+# round holes. The holes are the axis that matters most, because each one
+# splits the cells around it, and the plans order cells: before these rows
+# were recorded, an ad hoc probe put plan_coverage at 0.11 s for 13 cells,
+# 11 s for 49 and 80-115 s for 109, while plan_coverage_outside took 0.02,
+# 0.16 and 1.2-2.0 s for the same regions. So `cells` is observed, not
+# assumed: it is what the plans' cost follows, and the hole count only
+# sets it.
+#
+# Each hole is a COVER_HOLE_V-gon of radius a quarter of its pitch; the
+# centres in x are nudged by a fixed pattern so no two cells are mirror
+# images and the order search has no exact ties to settle by accident. The
+# sweep runs at COVER_ANGLE rather than along the square's edges, so no
+# fill line lies along a boundary edge.
+#
+# Every axis but the one swept holds h = COVER_H, the spacing at
+# COVER_SPACING and the hole at COVER_HOLE_V vertices. The fill lines of the
+# along functions are parallel copies of one wave, so they never cross, run
+# past the plate on both sides, and stay clear of its top and bottom.
+#
+# The plans run kicks = 0 unless kicks is the axis: it is what the C#
+# components pass when K is not added. A plan's result is kept from its
+# timed run and observed from there, because the heavy rows take minutes
+# and observing them would otherwise run them again.
+
+COVER_L = 100.0
+COVER_ANGLE = 0.3
+COVER_SPACING = 1.0
+COVER_H = 2                   # 4 holes, 13 cells
+COVER_HOLE_V = 24
+COVER_CLEARANCE = 1.0
+COVER_START = (-5.0, -5.0)    # outside, and clear of the plate at every clearance swept
+COVER_HOLES = [0, 1, 2, 3, 4, 6]
+COVER_LINES = 100             # along: fill lines, when they are not the axis
+COVER_LINE_PTS = 40           # along: points per line, when they are not the axis
+COVER_WAVE = 2.0              # along: the lines' amplitude
+
+_COVER_LAST = {}              # case name -> the result of its last timed run
+
+
+def make_plate(h, hole_v=COVER_HOLE_V):
+    """The plate: its outer square, then h * h round holes."""
+    rings = [[(0.0, 0.0), (COVER_L, 0.0), (COVER_L, COVER_L), (0.0, COVER_L)]]
+    pitch = COVER_L / max(h, 1)
+    r = 0.25 * pitch
+    for i in range(h):
+        for j in range(h):
+            cx = pitch * (i + 0.5) + 0.014 * pitch * ((i * 7 + j * 3) % 5 - 2)
+            cy = pitch * (j + 0.5)
+            rings.append([(cx + r * math.cos(2.0 * math.pi * k / hole_v),
+                           cy + r * math.sin(2.0 * math.pi * k / hole_v))
+                          for k in range(hole_v)])
+    return rings
+
+
+def make_fill_curves(count, pts=COVER_LINE_PTS):
+    """`count` open lines across the plate, bottom to top, each `pts` + 1
+    points from x = -5 to COVER_L + 5: one wave, shifted up."""
+    lo = COVER_WAVE + 1.0
+    span = COVER_L - 2.0 * lo
+    out = []
+    for i in range(count):
+        y0 = lo + span * (i + 1) / (count + 1)
+        line = []
+        for m in range(pts + 1):
+            x = -5.0 + (COVER_L + 10.0) * m / pts
+            line.append((x, y0 + COVER_WAVE * math.sin(0.11 * x)))
+        out.append(line)
+    return out
+
+
+def _kept(name, call):
+    """run(), keeping the result for _observe_kept."""
+    def run(payload):
+        _COVER_LAST[name] = call(payload)
+    return run
+
+
+def _observe_hatch(name, along=False):
+    def observe(_payload):
+        dec_or_outlines, fills = _COVER_LAST[name]
+        cells = dec_or_outlines.cells if along else dec_or_outlines
+        return dict(cells=len(cells),
+                    lines=sum(len(f.lines) for f in fills))
+    return observe
+
+
+def _observe_plan(name):
+    def observe(_payload):
+        _, fills, plan = _COVER_LAST[name]
+        return dict(cells=len(fills),
+                    pieces=len(plan.pieces),
+                    fill=round(plan.fill_length, 1),
+                    travel=round(plan.travel_length, 1),
+                    visible=round(plan.visible_length, 1))
+    return observe
+
+
+def _cover_axis(h, spacing=COVER_SPACING, hole_v=COVER_HOLE_V, **extra):
+    axis = dict(holes=h * h, spacing=spacing, hole_v=hole_v)
+    axis.update(extra)
+    return axis
+
+
+def _cover_case(group, name, setup, call, axis, observe, heavy=False):
+    return Case(group, name, setup=setup, run=_kept(group + "/" + name, call),
+                axis=axis, observe=observe(group + "/" + name), heavy=heavy)
+
+
+def _grid_sweeps():
+    """(name, h, spacing, hole_v) for the three axes the grid functions share."""
+    out = [("holes%d" % (h * h), h, COVER_SPACING, COVER_HOLE_V) for h in COVER_HOLES]
+    out += [("spacing%g" % s, COVER_H, s, COVER_HOLE_V)
+            for s in [4.0, 2.0, 0.5, 0.25, 0.125]]
+    out += [("hole_v%d" % v, COVER_H, COVER_SPACING, v) for v in [8, 96, 384]]
+    return out
+
+
+def _hatch_region_cases():
+    group = "hatch_region"
+    return [
+        _cover_case(group, name,
+                    setup=lambda h=h, v=v: make_plate(h, v),
+                    call=lambda rings, s=s: hatch_region_native(rings, s, angle=COVER_ANGLE),
+                    axis=_cover_axis(h, s, v), observe=_observe_hatch)
+        for name, h, s, v in _grid_sweeps()
+    ]
+
+
+def _plan_coverage_cases():
+    group = "plan_coverage"
+    cases = []
+    for name, h, s, v in _grid_sweeps():
+        cases.append(_cover_case(
+            group, name, setup=lambda h=h, v=v: make_plate(h, v),
+            call=lambda rings, s=s: plan_coverage_native(rings, s, angle=COVER_ANGLE),
+            axis=_cover_axis(h, s, v, kicks=0), observe=_observe_plan,
+            heavy=(h >= 4)))
+    for kicks in [1, 4]:
+        cases.append(_cover_case(
+            group, "kicks%d" % kicks, setup=lambda: make_plate(COVER_H),
+            call=lambda rings, k=kicks: plan_coverage_native(
+                rings, COVER_SPACING, angle=COVER_ANGLE, kicks=k),
+            axis=_cover_axis(COVER_H, kicks=kicks), observe=_observe_plan))
+    return cases
+
+
+def _plan_outside(rings, spacing, clearance=COVER_CLEARANCE, kicks=0):
+    return plan_coverage_outside_native(rings, spacing, clearance, angle=COVER_ANGLE,
+                                        start=COVER_START, kicks=kicks)
+
+
+def _plan_coverage_outside_cases():
+    group = "plan_coverage_outside"
+    cases = []
+    for name, h, s, v in _grid_sweeps():
+        cases.append(_cover_case(
+            group, name, setup=lambda h=h, v=v: make_plate(h, v),
+            call=lambda rings, s=s: _plan_outside(rings, s),
+            axis=_cover_axis(h, s, v, clearance=COVER_CLEARANCE, kicks=0),
+            observe=_observe_plan))
+    for cl in [0.5, 2.0, 4.0]:
+        cases.append(_cover_case(
+            group, "clearance%g" % cl, setup=lambda: make_plate(COVER_H),
+            call=lambda rings, cl=cl: _plan_outside(rings, COVER_SPACING, clearance=cl),
+            axis=_cover_axis(COVER_H, clearance=cl, kicks=0), observe=_observe_plan))
+    for kicks in [1, 4]:
+        cases.append(_cover_case(
+            group, "kicks%d" % kicks, setup=lambda: make_plate(COVER_H),
+            call=lambda rings, k=kicks: _plan_outside(rings, COVER_SPACING, kicks=k),
+            axis=_cover_axis(COVER_H, clearance=COVER_CLEARANCE, kicks=kicks),
+            observe=_observe_plan))
+    return cases
+
+
+def _along_sweeps():
+    """(name, h, lines, points per line) for the along functions' axes."""
+    out = [("holes%d" % (h * h), h, COVER_LINES, COVER_LINE_PTS) for h in COVER_HOLES]
+    out += [("curves%d" % n, COVER_H, n, COVER_LINE_PTS) for n in [25, 50, 200, 400]]
+    out += [("pts%d" % k, COVER_H, COVER_LINES, k) for k in [10, 160, 640]]
+    return out
+
+
+def _along_axis(h, lines, pts, **extra):
+    axis = dict(holes=h * h, fill_curves=lines, curve_pts=pts + 1)
+    axis.update(extra)
+    return axis
+
+
+def _along_setup(h, lines, pts):
+    return lambda: (make_plate(h), make_fill_curves(lines, pts))
+
+
+def _hatch_along_cases():
+    group = "hatch_along"
+    return [
+        _cover_case(group, name, setup=_along_setup(h, n, k),
+                    call=lambda p: hatch_along_native(p[0], p[1]),
+                    axis=_along_axis(h, n, k),
+                    observe=lambda key: _observe_hatch(key, along=True))
+        for name, h, n, k in _along_sweeps()
+    ]
+
+
+def _plan_coverage_along_cases():
+    # 36 holes is left out until it is understood: on 2026-12-22 it ran 47
+    # minutes of CPU without finishing, in plan's local search, where the
+    # 16-hole row took 6.25 s. Whether that search is only slow there or
+    # never converges is not known yet.
+    group = "plan_coverage_along"
+    return [
+        _cover_case(group, name, setup=_along_setup(h, n, k),
+                    call=lambda p: plan_coverage_along_native(p[0], p[1]),
+                    axis=_along_axis(h, n, k, kicks=0), observe=_observe_plan,
+                    heavy=(h >= 4))
+        for name, h, n, k in _along_sweeps()
+        if h < 6
+    ]
+
+
+def _plan_coverage_outside_along_cases():
+    group = "plan_coverage_outside_along"
+    return [
+        _cover_case(group, name, setup=_along_setup(h, n, k),
+                    call=lambda p: plan_coverage_outside_along_native(
+                        p[0], p[1], COVER_CLEARANCE, start=COVER_START),
+                    axis=_along_axis(h, n, k, clearance=COVER_CLEARANCE, kicks=0),
+                    observe=_observe_plan)
+        for name, h, n, k in _along_sweeps()
+    ]
+
+
+# --- resample_on_lattice -------------------------------------------------------
+# Its input is a plan, so the runs come from plan_coverage_outside on the
+# plate at COVER_H, made once and outside the timed region. Two axes: step,
+# which sets how many points come out of the same path, and the spacing the
+# plan was laid at, which sets how long the path is, with step held at the
+# spacing so the lattice stays square.
+#
+# step stops at the spacing. min_step is left at its default, the spacing,
+# as the component leaves it, and that merges any two points closer than
+# it: below the spacing a finer step only adds points to be merged away
+# (a smoke run gave 8,168 points at step 1 and 8,329 at 0.25).
+
+_RUNS_CACHE = {}
+
+
+def plan_runs(spacing):
+    """(points, free) per piece of the plate's plan outside, free for a travel."""
+    if spacing not in _RUNS_CACHE:
+        _, _, plan = _plan_outside(make_plate(COVER_H), spacing)
+        _RUNS_CACHE[spacing] = [(p.points, p.kind == TRAVEL) for p in plan.pieces]
+    return _RUNS_CACHE[spacing]
+
+
+def _resample_case(name, spacing, step):
+    key = "resample_on_lattice/" + name
+
+    def observe(_payload):
+        runs = plan_runs(spacing)
+        return dict(in_n=sum(len(pts) for pts, _ in runs), out_n=len(_COVER_LAST[key]))
+
+    return Case(
+        "resample_on_lattice", name,
+        setup=lambda: plan_runs(spacing),
+        run=_kept(key, lambda runs: resample_on_lattice_native(
+            runs, spacing, step, angle=COVER_ANGLE)),
+        axis=dict(holes=COVER_H * COVER_H, spacing=spacing, step=step),
+        observe=observe)
+
+
+def _resample_cases():
+    cases = [_resample_case("step%g" % st, COVER_SPACING, st)
+             for st in [8.0, 4.0, 2.0, 1.0]]
+    cases += [_resample_case("spacing%g" % s, s, s) for s in [2.0, 0.5, 0.25]]
+    return cases
+
+
 GROUPS = ["sort_points", "sort_curves", "sort_curves_convergence",
           "sort_curves_prune_check", "sort_points_convergence",
           "sort_points_prune_check", "redistribute_arc_lengths",
-          "build_turn_waypoints", "shatter_at_crossings", "point_in_curve"]
+          "build_turn_waypoints", "shatter_at_crossings", "point_in_curve",
+          "hatch_region", "plan_coverage", "plan_coverage_outside",
+          "hatch_along", "plan_coverage_along", "plan_coverage_outside_along",
+          "resample_on_lattice"]
 
 
 def all_cases():
@@ -967,4 +1257,8 @@ def all_cases():
             + _convergence_cases() + _prune_check_cases()
             + _points_convergence_cases() + _points_prune_check_cases()
             + _redistribute_cases() + _turn_cases()
-            + _shatter_cases() + _point_in_curve_cases())
+            + _shatter_cases() + _point_in_curve_cases()
+            + _hatch_region_cases() + _plan_coverage_cases()
+            + _plan_coverage_outside_cases() + _hatch_along_cases()
+            + _plan_coverage_along_cases() + _plan_coverage_outside_along_cases()
+            + _resample_cases())

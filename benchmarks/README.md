@@ -62,6 +62,17 @@ on/off). Deleting fixtures shrinks the run. `--heavy` adds `sort_points` 2-opt
 at n = 16k/32k/64k and `sort_curves` at 16k, which together run into several
 minutes.
 
+The coverage groups — `hatch_region`, `plan_coverage`, `plan_coverage_outside`,
+`hatch_along`, `plan_coverage_along`, `plan_coverage_outside_along` and
+`resample_on_lattice` — all run on one plate with a grid of round holes (see
+`make_plate()` in `python/cases.py`). Their main axis is the hole count. The
+column to read is `cells`, which the hole count sets and the plans' cost
+follows. Together they take under a minute (39 s on the Mac). `--heavy` adds
+`plan_coverage` at 16 and 36 holes (49 and 109 cells), and `plan_coverage_along`
+at 16 holes (49 cells). The 36-hole `plan_coverage_along` row is left out for
+now; the comment in `cases.py` says why. Measured ad hoc, the 16-hole rows took
+6–11 s each and the 36-hole row 80–115 s.
+
 ## Running the native harness
 
 Covers `build_turn_waypoints` and `redistribute_arc_lengths` only -- the two whose
