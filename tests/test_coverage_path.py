@@ -1075,6 +1075,74 @@ def test_plan_visible_is_what_its_travels_show():
             assert piece.visible == pytest.approx(visible_length(piece.points, dec, fills, hidden))
 
 
+# A hexagon round the square hole: its left and right sides slant, so a
+# cell's line ends sit on them half a row's run apart.
+HEX = [(1.0, 0.0), (3.0, 0.0), (4.0, 2.0), (3.0, 4.0), (1.0, 4.0), (0.0, 2.0)]
+
+
+def test_a_travel_from_cell_to_cell_takes_the_join_along_the_side():
+    """The bottom cell's top line and the left cell's bottom line end one
+    row apart on the slanted side. The travel between those ends is that
+    stretch of side, the join a zig-zag over both cells would make, and it
+    is hidden while either cell is still to be filled. Before, it crossed
+    the rows straight up onto the left cell's line and ran along it to
+    the end: 0.75 long against 0.559."""
+    dec = decompose([HEX, HOLE])
+    fills = fill_cells(dec, 0.5, phase=0.25)
+    bottom, left = _cell_at(dec, (2.0, 0.5)), _cell_at(dec, (0.5, 2.0))
+    e, g = fills[bottom].lines[-1][0], fills[left].lines[0][0]
+    assert (e, g) == ((0.625, 0.75), (0.375, 1.25))
+    router = _Router(dec, fills, 1e-9)
+    every = frozenset(range(len(dec.cells)))
+    for hidden in (every - {bottom}, frozenset([bottom]), frozenset([left])):
+        cost, path = router.route(e, [g], hidden)[0]
+        assert path == [e, g]
+        assert cost == pytest.approx((0.0, math.dist(e, g)))
+    # It goes first even when neither cell hides it.
+    cost, path = router.route(e, [g], every - {bottom, left})[0]
+    assert path == [e, g]
+    assert cost == pytest.approx((math.dist(e, g), math.dist(e, g)))
+
+
+@pytest.mark.parametrize("rings,angle", [([HEX, HOLE], 0.0), ([SQUARE, HOLE], 0.4), ([COMB], 0.3),
+                                         (_band(3), 1.1)], ids=["hex", "donut", "comb", "band"])
+def test_every_join_runs_round_the_ring_inside_its_two_cells(rings, angle):
+    """Each join goes from one line end to the next round a ring, through
+    the ring's vertices between and no other line end, inside the two
+    cells the ends belong to; route lays it as it is, hidden while either
+    cell is unfilled."""
+    dec = decompose(rings, angle=angle)
+    fills = fill_cells(dec, 0.3, phase=0.1)
+    router = _Router(dec, fills, 1e-9)
+    ends = {}
+    for c, f in enumerate(fills):
+        for line in f.lines:
+            for q in (line[0], line[-1]):
+                ends.setdefault(q, set()).add(c)
+    edges = [(r[i], r[(i + 1) % len(r)]) for r in dec.rings for i in range(len(r))]
+    vertices = {v for r in dec.rings for v in r}
+    joined = 0
+    for p, others in router.joins.items():
+        for q, (length, _, via) in others.items():
+            way = [p] + list(via) + [q]
+            cells = ends[p] | ends[q]
+            assert len(cells) == 2
+            assert all(v in vertices for v in via)
+            for a, b in zip(way, way[1:]):
+                assert any(_on_segment_pt(a, u, v) and _on_segment_pt(b, u, v) for u, v in edges)
+                assert all(not (_on_segment_pt(x, a, b) and x != a and x != b) for x in ends)
+            outlines = [dec.cells[c].outline for c in cells]
+            for a, b in zip(way, way[1:]):
+                assert _segment_inside_union(a, b, outlines, 1e-9)
+            assert length == pytest.approx(_path_length(way))
+            for hidden in [frozenset([c]) for c in cells]:
+                cost, path = router.route(p, [q], hidden)[0]
+                assert path == way
+                assert cost == pytest.approx((0.0, length))
+            joined += 1
+    assert joined > 0
+
+
 def test_plan_from_a_given_start_travels_from_it_first():
     dec = decompose([U_SHAPE])
     fills = fill_cells(dec, 0.5, phase=0.25)

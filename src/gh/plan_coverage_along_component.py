@@ -1,8 +1,9 @@
 """
 Plan Coverage Along Component for Pica
 GH entry point: one path over a closed region cut along given fill lines, cells in order joined
-by travels (geometry_utils.plan_coverage_along_native: coverage_along.decompose_along,
-fill_along, then coverage_path.plan, in C++).
+by travels (coverage_along.decompose_along, fill_along, then coverage_path.plan). Pure
+Python for now: the travel graph's geometric base layer is not yet in C++, so this shell and
+the C# Plan Coverage Along give different plans.
 """
 
 import os
@@ -23,12 +24,10 @@ from pica_core import _reload
 
 _reload.unload_modules("pica_core.coverage_path")
 _reload.unload_modules("pica_core.coverage_along")
-_reload.unload_modules("pica_core.misc")
-_reload.unload_modules("pica_core.geometry_utils")
 _reload.unload_modules("rhino_utils.plane_rings")
 
-from pica_core.coverage_path import FILL, KICKS
-from pica_core.geometry_utils import plan_coverage_along_native
+from pica_core.coverage_along import decompose_along, fill_along
+from pica_core.coverage_path import FILL, KICKS, plan
 from rhino_utils.plane_rings import resolve_chord_tolerance, to_polylines, to_rings
 
 
@@ -79,8 +78,8 @@ if __name__ == "__main__":
             if origin is not None:
                 ok, lp = src_plane.RemapToPlaneSpace(origin)
                 origin = (lp.X, lp.Y) if ok else (origin.X, origin.Y)
-            _, _, result = plan_coverage_along_native(rings, polylines, reach=stretch,
-                                                      start=origin, kicks=restarts)
+            dec = decompose_along(rings, polylines, reach=stretch)
+            result = plan(dec, fill_along(dec), start=origin, kicks=restarts)
         except (ValueError, NameError, TypeError) as e:
             print("[pica_core] %s" % e)
             result = None

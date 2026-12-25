@@ -29,6 +29,7 @@ trapezoid; trapezoids in consecutive slabs are the same cell when they
 overlap on the shared boundary one-to-one, and a portal otherwise.
 """
 
+import bisect
 import heapq
 import math
 import random
@@ -129,6 +130,45 @@ def _point_in_ring(pt, ring):
         x1, y1 = ring[(i + 1) % n]
         if (y0 > y) != (y1 > y):
             xi = x0 + (y - y0) * (x1 - x0) / (y1 - y0)
+            if x < xi:
+                inside = not inside
+    return inside
+
+
+def _bands(ring):
+    """ring's edges bucketed by y: about sqrt(n) bands, each holding every
+    edge whose y-range meets it, so a crossing count looks at a few edges
+    instead of all of them (a cell outline along a curve has hundreds)."""
+    n = len(ring)
+    ys = [v[1] for v in ring]
+    y0, y1 = min(ys), max(ys)
+    count = max(1, int(math.sqrt(n)))
+    h = (y1 - y0) / count if y1 > y0 else 1.0
+    buckets = [[] for _ in range(count)]
+    for i in range(n):
+        a, b = ring[i], ring[(i + 1) % n]
+        lo = min(int((min(a[1], b[1]) - y0) / h), count - 1)
+        hi = min(int((max(a[1], b[1]) - y0) / h), count - 1)
+        for k in range(lo, hi + 1):
+            buckets[k].append((a[0], a[1], b[0], b[1]))
+    return y0, h, buckets
+
+
+def _in_banded_ring(pt, banded):
+    """_point_in_ring over the band holding pt: the same crossings, so the
+    same answer."""
+    y0, h, buckets = banded
+    x, y = pt
+    k = int((y - y0) / h) if y >= y0 else -1
+    if k < 0 or k >= len(buckets):
+        if k == len(buckets) and y - y0 <= h * len(buckets):
+            k -= 1
+        else:
+            return False  # no edge spans y, so no crossing
+    inside = False
+    for xa, ya, xb, yb in buckets[k]:
+        if (ya > y) != (yb > y):
+            xi = xa + (y - ya) * (xb - xa) / (yb - ya)
             if x < xi:
                 inside = not inside
     return inside
@@ -789,6 +829,27 @@ def _on_line(p, line, tol):
     return any(_on_segment(p, a, b, tol) for a, b in zip(line, line[1:]))
 
 
+def _along_to_mid(p, line, tol):
+    """The way from p, on line, along it to the line's midpoint: p, the
+    line's points between, the midpoint. None if p is not on it."""
+    m = _line_mid(line)
+    i = next((s for s in range(len(line) - 1) if _on_segment(p, line[s], line[s + 1], tol)), None)
+    j = next((s for s in range(len(line) - 1) if _on_segment(m, line[s], line[s + 1], tol)), None)
+    if i is None or j is None:
+        return None
+    if i < j:
+        mid = list(line[i + 1:j + 1])
+    elif i > j:
+        mid = list(reversed(line[j + 1:i + 1]))
+    else:
+        mid = []
+    way = [p]
+    for q in mid + [m]:
+        if not _same(q, way[-1], tol):
+            way.append(q)
+    return way if len(way) > 1 else None
+
+
 def _foot_on_line(p, line, tol):
     """(foot, a, b): the nearest foot of a perpendicular from p onto the
     line, and the segment ab it falls on; None when none falls on it."""
@@ -918,7 +979,11 @@ def _walk_back(nodes, prev, dst):
 class _Router(object):
     """The travel graph of one decomposition, built once.
 
-    Nodes are the midpoints of the fill lines and of the portals. Each link
+    Two layers. The fill's own: the midpoints of the fill lines and of the
+    portals, the fill's steps across portals and the drops across rows.
+    Under it, the geometry's (see _base_layer): in every cell, rows or
+    not, its nodes linked wherever a straight segment stays in the region
+    off the boundary, so every cell can be crossed. Each link
     is kept as its pieces, (length, cells the piece lies in), cut wherever
     it crosses a cell edge; the visible length for any set of unfilled
     cells is then a sum over pieces rather than a geometry query, so the
@@ -937,17 +1002,23 @@ class _Router(object):
         self._costs = {}
         self._read = {}
         self._gaps = {}
+        self._off = {}  # segment -> whether it stays off the boundary
         self._corners = None
         # No travel passes through a corner of the outline: there a thread
         # along the edge shows. A corner may still end a segment (the
         # fallback's nodes are corners, and a fill may end on one).
         self.outline_corners = [v for r in dec.rings for v in r]
+        # Sorted by y, so a segment's test meets only the corners in its
+        # y-range (bisect), not every corner of the region.
+        self._corners_by_y = sorted(self.outline_corners, key=lambda v: v[1])
+        self._corner_ys = [v[1] for v in self._corners_by_y]
 
         # Every geometry query is filtered by bounding boxes first: a curved
         # outline flattens to thousands of edges, and a query that meets
         # them all made one plan take minutes.
         self._boxes = []   # per cell: (xmin, ymin, xmax, ymax)
         self._edges = []   # per cell: [(p, q, xmin, ymin, xmax, ymax)]
+        self._bands = []   # per cell: its edges bucketed by y, for _in_ring
         for ring in self.region:
             xs = [v[0] for v in ring]
             ys = [v[1] for v in ring]
@@ -958,14 +1029,34 @@ class _Router(object):
                 edges.append((p, q, min(p[0], q[0]) - tol, min(p[1], q[1]) - tol,
                               max(p[0], q[0]) + tol, max(p[1], q[1]) + tol))
             self._edges.append(edges)
+            self._bands.append(_bands(ring))
 
         # A fill line may sit on the region boundary itself (the grid landed
         # on a cell's top or bottom row, and that row is a hole's edge); its
         # midpoint is then on the boundary and is not a place a travel may be.
         ring_edges = [(r[i], r[(i + 1) % len(r)]) for r in dec.rings for i in range(len(r))]
+        boxed = [(a, b, min(a[0], b[0]) - tol, min(a[1], b[1]) - tol,
+                  max(a[0], b[0]) + tol, max(a[1], b[1]) + tol) for a, b in ring_edges]
+        # Bucketed by y as _bands does, each edge in every band its padded
+        # box meets: a test looks only at the edges of its band.
+        ylo = min(e[3] for e in boxed)
+        yhi = max(e[5] for e in boxed)
+        count = max(1, int(math.sqrt(len(boxed))))
+        band = (yhi - ylo) / count if yhi > ylo else 1.0
+        buckets = [[] for _ in range(count)]
+        for e in boxed:
+            for k in range(min(int((e[3] - ylo) / band), count - 1),
+                           min(int((e[5] - ylo) / band), count - 1) + 1):
+                buckets[k].append(e)
 
         def on_boundary(p):
-            return any(_on_segment(p, a, b, tol) for a, b in ring_edges)
+            x, y = p
+            if y < ylo or y > yhi:
+                return False
+            k = min(int((y - ylo) / band), count - 1)
+            return any(x0 <= x <= x1 and y0 <= y <= y1 and _on_segment(p, a, b, tol)
+                       for a, b, x0, y0, x1, y1 in buckets[k])
+        self._on_boundary = on_boundary
 
         # Midline of each cell: its line midpoints, chained.
         first, last = {}, {}
@@ -1004,10 +1095,12 @@ class _Router(object):
             return nodes[0]
 
         self.ways_up, self.ways_down = {}, {}
+        portal_node = {}
         for p in dec.portals:
             if p.cell_a in last and p.cell_b in first:
                 node = self._add_node(_portal_mid(p))
                 self._anchors.add(node)
+                portal_node[id(p)] = node
                 below = link_in(node, p.cell_a, True)
                 above = link_in(node, p.cell_b, False)
                 self.ways_up.setdefault(p.cell_a, []).extend([node, above])
@@ -1112,7 +1205,339 @@ class _Router(object):
                         on_line = self._line_feet.setdefault((c2, k), [])
                         if node not in on_line:
                             on_line.append(node)
+        self.joins = self._side_joins(dec, fills)
+        self._base_layer(dec, fills, on_boundary, portal_node)
         self._contract()
+
+    def _side_joins(self, dec, fills):
+        """Joins along the boundary between cells, as a fill joins its lines.
+
+        Going round a ring, the ends of the fill lines on it come one after
+        another. Where two neighbours belong to different cells and the
+        boundary between them lies in those two cells alone, that stretch is
+        the join a zig-zag over both cells would make from one line to the
+        next. It counts as the fill's own step, as a hop does: hidden while
+        either cell is still to be filled. Without it, a travel between two
+        such ends took a hidden detour across the rows and along a line
+        rather than the shorter way along the boundary, which counted as
+        shown over the cell just filled.
+
+        Returns {end: {other end: (length, pieces, via)}}."""
+        tol = self.tol
+        rings = dec.rings
+        # Every ring edge, bucketed by y as on_boundary's are.
+        edges = []
+        for r, ring in enumerate(rings):
+            for i in range(len(ring)):
+                a, b = ring[i], ring[(i + 1) % len(ring)]
+                edges.append((min(a[1], b[1]) - tol, max(a[1], b[1]) + tol, r, i))
+        if not edges:
+            return {}
+        ylo = min(e[0] for e in edges)
+        yhi = max(e[1] for e in edges)
+        count = max(1, int(math.sqrt(len(edges))))
+        band = (yhi - ylo) / count if yhi > ylo else 1.0
+        buckets = [[] for _ in range(count)]
+        for e in edges:
+            for k in range(min(int((e[0] - ylo) / band), count - 1),
+                           min(int((e[1] - ylo) / band), count - 1) + 1):
+                buckets[k].append(e)
+        # Distance round each ring to each of its vertices.
+        starts = []
+        for ring in rings:
+            acc, run = [], 0.0
+            for i in range(len(ring)):
+                acc.append(run)
+                run += _dist(ring[i], ring[(i + 1) % len(ring)])
+            starts.append((acc, run))
+
+        def place(p):
+            k = min(max(int((p[1] - ylo) / band), 0), count - 1)
+            for y0, y1, r, i in buckets[k]:
+                if y0 <= p[1] <= y1:
+                    ring = rings[r]
+                    a, b = ring[i], ring[(i + 1) % len(ring)]
+                    if _on_segment(p, a, b, tol):
+                        return r, starts[r][0][i] + _dist(a, p)
+            return None
+
+        cells_of = {}  # line end -> the cells whose lines end there
+        for c, f in enumerate(fills):
+            for line in f.lines:
+                for e in _line_ends(line):
+                    cells_of.setdefault(e, set()).add(c)
+        on_ring = [[] for _ in rings]
+        for e in sorted(cells_of):
+            at = place(e)
+            if at is not None:
+                on_ring[at[0]].append((at[1], e))
+        joins = {}
+        for r, ends in enumerate(on_ring):
+            if len(ends) < 2:
+                continue
+            ends.sort()
+            ring = rings[r]
+            acc, perimeter = starts[r]
+            for (s0, p), (s1, q) in zip(ends, ends[1:] + [(ends[0][0] + perimeter, ends[0][1])]):
+                if _same(p, q, tol) or len(cells_of[p]) != 1 or len(cells_of[q]) != 1:
+                    continue
+                both = frozenset(cells_of[p] | cells_of[q])
+                if len(both) != 2:
+                    continue
+                # The ring's vertices strictly between, in order (acc is sorted;
+                # past the perimeter the count starts again from vertex 0).
+                n = len(ring)
+                i = bisect.bisect_right(acc, s0)
+                j = bisect.bisect_left(acc, s1) if s1 <= perimeter else n + bisect.bisect_left(acc, s1 - perimeter)
+                way = [p]
+                for k in range(i, j):
+                    v = ring[k % n]
+                    if not _same(v, p, tol) and not _same(v, q, tol):
+                        way.append(v)
+                way.append(q)
+                steps = [self.pieces(a, b) for a, b in zip(way, way[1:])]
+                if any(x is None or any(not cells <= both for _, cells in x) for x in steps):
+                    continue
+                for a, b in zip(way, way[1:]):
+                    key = (a, b) if a <= b else (b, a)
+                    self._pieces[key] = [(_dist(a, b), both)]
+                    self._hops.add(key)
+                length = sum(_dist(a, b) for a, b in zip(way, way[1:]))
+                joins.setdefault(p, {})[q] = (length, [(length, both)], tuple(way[1:-1]))
+                joins.setdefault(q, {})[p] = (length, [(length, both)], tuple(way[-2:0:-1]))
+        return joins
+
+    def _base_layer(self, dec, fills, on_boundary, portal_node):
+        """The geometry under the fill's own graph. The fill's graph alone
+        leaves cells unreachable: a link into a cell is straight, so a cell
+        whose one row arches over a hole may take none, and a cell with no
+        rows has no nodes at all, so the cells beyond it are cut off.
+
+        Every portal gets a midpoint node here, the ones beside a cell with
+        no rows too, and it joins the fill lines as a walk end does: along
+        the line it lies on to that line's midpoint, and across the rows to
+        the nearest line on each side, then along that one. The lines lie
+        in the region however they bend, where a straight link may not.
+
+        Then in every cell, rows or not, its nodes are linked wherever the
+        straight segment stays in the region and no piece of it lies on the
+        boundary. A cell's nodes are the fill graph's nodes in it (line and
+        portal midpoints) and, for each corner of the region where its
+        outline turns in, a node halfway across the cell from it, along the
+        bisector, as far from both walls as that chord allows, the way a
+        line's midpoint is as far as its ends allow: a travel may not touch
+        the corner itself. A vertex of a fill line is no node: there are as
+        many as the line was flattened into, and a base layer on them took
+        minutes on finely flattened lines.
+
+        Linking every pair that sees each other made the graph a hundred
+        times larger. A pair is linked only when no third node that both
+        see lies in the circle on it as diameter (a Gabriel graph under
+        visibility): the way round through that node is then at most
+        sqrt(2) times as long, and the shortcut of a laid travel straightens
+        it where it can."""
+        tol = self.tol
+        per_cell = [[] for _ in dec.cells]
+        for node, c, _ in self.mids:
+            per_cell[c].append(node)
+        portal_nodes = []
+        portal_pairs = []
+        for p in dec.portals:
+            n = portal_node.get(id(p))
+            if n is None:
+                m = _portal_mid(p)
+                if on_boundary(m):
+                    continue
+                n = self._add_node(m)
+            per_cell[p.cell_a].append(n)
+            per_cell[p.cell_b].append(n)
+            portal_nodes.append(n)
+            portal_pairs.append((n, p))
+        # A point on a fill line joins the line's midpoint along the line,
+        # which lies in the region however it bends: a portal's midpoint
+        # lies on the row the portal runs along. The points between are
+        # plain nodes of two links, which _contract folds into one link, so
+        # the graph searched does not grow with how finely lines are
+        # flattened.
+        # It drops across the rows as a walk end does (see the drops in
+        # __init__): straight up and down onto the first and last line of
+        # each cell the way reaches before it leaves the region or meets a
+        # corner, and from each foot along that line. Across a cell with no
+        # rows too, whose walls are other cells' lines.
+        mid_of = {(c, k): m for m, c, k in self.mids}
+        end_lines = []
+        for c, f in enumerate(fills):
+            if f.lines:
+                end_lines.append((c, 0))
+                if len(f.lines) > 1:
+                    end_lines.append((c, len(f.lines) - 1))
+
+        def along(n, q, c, k):
+            m = mid_of.get((c, k))
+            line = fills[c].lines[k]
+            if m is None or m == n:
+                return
+            if len(line) <= 2 or _same(q, self.nodes[m], tol):
+                # A portal on a cell of no area lies on that cell's one row:
+                # its midpoint is the row's, and the two nodes are one place.
+                self._link(n, m)
+                return
+            way = _along_to_mid(q, line, tol)
+            if way is None or len(way) < 2:
+                return
+            chain = [n] + [self._add_node(v) for v in way[1:-1]] + [m]
+            for a, b in zip(chain, chain[1:]):
+                self._link(a, b)
+
+        for n, _ in portal_pairs:
+            q = self.nodes[n]
+            up, down = [], []
+            for c2, k in end_lines:
+                line = fills[c2].lines[k]
+                if _on_line(q, line, tol):
+                    along(n, q, c2, k)
+                    continue
+                found = _foot_on_line(q, line, tol)
+                if found is None or _dist(q, found[0]) <= tol:
+                    continue
+                foot, a, b = found
+                above = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) > 0.0
+                (down if above else up).append((_dist(q, foot), c2, k, foot))
+            # Only the nearest line on each side: across a cell with no rows
+            # that is the wall opposite, and beyond it the graph goes on.
+            for side in (down, up):
+                side.sort(key=lambda h: h[0])
+                for _, c2, k, foot in side:
+                    if self.pieces(q, foot) is None:
+                        break
+                    if (c2, k) not in mid_of or on_boundary(foot):
+                        continue
+                    f = self._add_node(foot)
+                    self._link(n, f)
+                    along(f, foot, c2, k)
+                    break
+        for c, cell in enumerate(dec.cells):
+            ring = _strip_closing(list(cell.outline))
+            area = polygon_area(ring)
+            k = len(ring)
+            for i in range(k):
+                a, v, b = ring[i - 1], ring[i], ring[(i + 1) % k]
+                cr = (v[0] - a[0]) * (b[1] - v[1]) - (v[1] - a[1]) * (b[0] - v[0])
+                reflex = cr < -tol if area > 0 else cr > tol
+                if not reflex or not on_boundary(v):
+                    continue  # a fill line's vertex, or no turn in
+                half = self._halfway(c, ring, i, area > 0)
+                if half is not None:
+                    n = self._add_node(half)
+                    per_cell[c].append(n)
+        done = set()
+        self._cell_nodes = []  # per cell: its nodes, for the ends to join
+        self._cell_sees = []  # per cell: (u, w) -> True where u sees w
+        for c in range(len(dec.cells)):
+            ns = list(dict.fromkeys(per_cell[c]))
+            self._cell_nodes.append(ns)
+            sees = {}
+            self._cell_sees.append(sees)
+            for i in range(len(ns)):
+                for j in range(i + 1, len(ns)):
+                    u, w = ns[i], ns[j]
+                    a, b = self.nodes[u], self.nodes[w]
+                    if _same(a, b, tol) or not self._sees_in(c, a, b):
+                        continue
+                    if not self._off_boundary(a, b):
+                        continue
+                    sees[(u, w)] = sees[(w, u)] = True
+            for i in range(len(ns)):
+                for j in range(i + 1, len(ns)):
+                    u, w = ns[i], ns[j]
+                    if (u, w) not in sees:
+                        continue
+                    key = (u, w) if u < w else (w, u)
+                    if key in done:
+                        continue
+                    a, b = self.nodes[u], self.nodes[w]
+                    d2 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+                    if any(
+                            x != u and x != w and (u, x) in sees and (x, w) in sees
+                            and (a[0] - self.nodes[x][0]) ** 2 + (a[1] - self.nodes[x][1]) ** 2
+                            + (b[0] - self.nodes[x][0]) ** 2 + (b[1] - self.nodes[x][1]) ** 2 < d2
+                            for x in ns):
+                        continue
+                    done.add(key)
+                    self._link(u, w)  # seen, so its pieces exist
+
+    def _halfway(self, c, ring, i, ccw):
+        """Halfway from corner i of cell c's outline (ring, counter-clockwise
+        if ccw) to the first wall the bisector into the cell meets; None if
+        it meets none or the point is not in the cell."""
+        k = len(ring)
+        a, v, b = ring[i - 1], ring[i], ring[(i + 1) % k]
+
+        def left(p, q):
+            dx, dy = q[0] - p[0], q[1] - p[1]
+            L = _norm(dx, dy)
+            return (-dy / L, dx / L) if ccw else (dy / L, -dx / L)
+        n1, n2 = left(a, v), left(v, b)
+        dx, dy = n1[0] + n2[0], n1[1] + n2[1]
+        L = _norm(dx, dy)
+        if L <= 1e-12:
+            return None
+        dx, dy = dx / L, dy / L
+        best = None
+        for j in range(k):
+            if j == i or (j + 1) % k == i:
+                continue
+            p, q = ring[j], ring[(j + 1) % k]
+            ex, ey = q[0] - p[0], q[1] - p[1]
+            den = dx * ey - dy * ex
+            if abs(den) < 1e-15:
+                continue
+            wx, wy = p[0] - v[0], p[1] - v[1]
+            t = (wx * ey - wy * ex) / den
+            u = (wx * dy - wy * dx) / den
+            if t > self.tol and -1e-12 <= u <= 1 + 1e-12 and (best is None or t < best):
+                best = t
+        if best is None:
+            return None
+        pt = (v[0] + 0.5 * best * dx, v[1] + 0.5 * best * dy)
+        return pt if self._contains(c, pt) else None
+
+    def _off_boundary(self, a, b):
+        """ab stays in the region and no piece of it lies on the region
+        boundary (it may start or end there). Remembered per segment, either
+        way round: an order search asks for the same ends again and again."""
+        key = (a, b) if a <= b else (b, a)
+        found = self._off.get(key)
+        if found is None:
+            found = self._off[key] = self._find_off_boundary(*key)
+        return found
+
+    def _find_off_boundary(self, p, q):
+        spans = self._cut_spans(p, q)
+        if spans is None:
+            return False
+        for t0, t1, _, _ in spans:
+            tm = 0.5 * (t0 + t1)
+            if self._on_boundary((p[0] + tm * (q[0] - p[0]), p[1] + tm * (q[1] - p[1]))):
+                return False
+        return True
+
+    def _sees_in(self, c, a, b):
+        """ab lies in cell c: it crosses no edge of c and its middle is in c.
+        Cheaper than pieces(), which cuts it against every cell near it."""
+        tol = self.tol
+        bx0, by0 = min(a[0], b[0]) - tol, min(a[1], b[1]) - tol
+        bx1, by1 = max(a[0], b[0]) + tol, max(a[1], b[1]) + tol
+        for q0, q1, ex0, ey0, ex1, ey1 in self._edges[c]:
+            if ex0 <= bx1 and bx0 <= ex1 and ey0 <= by1 and by0 <= ey1:
+                d1 = (q1[0] - q0[0]) * (a[1] - q0[1]) - (q1[1] - q0[1]) * (a[0] - q0[0])
+                d2 = (q1[0] - q0[0]) * (b[1] - q0[1]) - (q1[1] - q0[1]) * (b[0] - q0[0])
+                d3 = (b[0] - a[0]) * (q0[1] - a[1]) - (b[1] - a[1]) * (q0[0] - a[0])
+                d4 = (b[0] - a[0]) * (q1[1] - a[1]) - (b[1] - a[1]) * (q1[0] - a[0])
+                if ((d1 > tol and d2 < -tol) or (d1 < -tol and d2 > tol)) and \
+                        ((d3 > tol and d4 < -tol) or (d3 < -tol and d4 > tol)):
+                    return False
+        return self._contains(c, _mid(a, b))
 
     def _contract(self):
         """Fold each run of plain midline nodes (two links, nothing else
@@ -1196,7 +1621,7 @@ class _Router(object):
         return out
 
     def _contains(self, c, p):
-        if _point_in_ring(p, self.region[c]):
+        if _in_banded_ring(p, self._bands[c]):
             return True
         x, y = p
         for q0, q1, x0, y0, x1, y1 in self._edges[c]:
@@ -1218,7 +1643,9 @@ class _Router(object):
             return None
         bx0, by0 = min(a[0], b[0]) - tol, min(a[1], b[1]) - tol
         bx1, by1 = max(a[0], b[0]) + tol, max(a[1], b[1]) + tol
-        for v in self.outline_corners:
+        lo = bisect.bisect_left(self._corner_ys, by0)
+        hi = bisect.bisect_right(self._corner_ys, by1)
+        for v in self._corners_by_y[lo:hi]:
             if (bx0 <= v[0] <= bx1 and by0 <= v[1] <= by1 and not _same(v, a, tol)
                     and not _same(v, b, tol) and _on_segment(v, a, b, tol)):
                 return None
@@ -1283,8 +1710,8 @@ class _Router(object):
         on (a fill's entry and exit do), and, when that is the cell's top
         or bottom line, straight to the cell's ways out on that side: a fill
         that ends next to a portal leaves through it rather than back across
-        its own fresh rows. Else to the nearest midpoint in sight.
-        Remembered per point: an order asks for the same walk ends again
+        its own fresh rows. And into the base layer (see above). Else to the
+        nearest midpoint in sight. Remembered per point: an order asks for the same walk ends again
         and again."""
         if p not in self._attached:
             self._attached[p] = self._find_attachments(p)
@@ -1305,17 +1732,52 @@ class _Router(object):
         for node, c, k in self.mids:
             if _on_line(p, self.fills[c].lines[k], self.tol):
                 targets.append(node)
+        # The end also joins the base layer, as one more node of its cells,
+        # by the same rule: to the nodes it sees off the boundary, except a
+        # node X when another node W that it sees, and that sees X, lies in
+        # the circle on pX as diameter.
+        base = []
+        for c in self._cells_at(p):
+            seen = [node for node in self._cell_nodes[c]
+                    if not _same(p, self.nodes[node], self.tol) and self._off_boundary(p, self.nodes[node])]
+            sees = self._cell_sees[c]
+            for x in seen:
+                q = self.nodes[x]
+                d2 = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2
+                if any(
+                        w != x and (w, x) in sees
+                        and (p[0] - self.nodes[w][0]) ** 2 + (p[1] - self.nodes[w][1]) ** 2
+                        + (q[0] - self.nodes[w][0]) ** 2 + (q[1] - self.nodes[w][1]) ** 2 < d2
+                        for w in seen):
+                    continue
+                base.append(x)
+        targets.extend(base)
         out = []
         for node in dict.fromkeys(targets):
             pieces = self.pieces(p, self.nodes[node])
             if pieces is not None:
-                out.append((node, _dist(p, self.nodes[node]), pieces))
+                out.append((node, _dist(p, self.nodes[node]), pieces, ()))
+        # And along its own line to the line's midpoint: the line lies in the
+        # region however it bends, where the straight way to its midpoint
+        # may not. The line's points ride on the link as via, so the graph
+        # does not grow with how finely the line was flattened.
+        for node, c, k in self.mids:
+            line = self.fills[c].lines[k]
+            if len(line) > 2 and _on_line(p, line, self.tol):
+                way = _along_to_mid(p, line, self.tol)
+                if way is None:
+                    continue
+                pieces = [self.pieces(a, b) for a, b in zip(way, way[1:])]
+                if any(x is None for x in pieces):
+                    continue
+                out.append((node, sum(_dist(a, b) for a, b in zip(way, way[1:])),
+                            _merge_pieces(pieces), tuple(way[1:-1])))
         if out:
             return out
         for node, _, _ in sorted(self.mids, key=lambda m: _dist(p, self.nodes[m[0]])):
             pieces = self.pieces(p, self.nodes[node])
             if pieces is not None:
-                return [(node, _dist(p, self.nodes[node]), pieces)]
+                return [(node, _dist(p, self.nodes[node]), pieces, ())]
         return out
 
     def route(self, start, goals, hidden, paths=True, read=None):
@@ -1323,9 +1785,16 @@ class _Router(object):
         cost (visible length, length); path None only when the goal is in
         another piece of the region, or when paths is False. read, if
         given, is a set the cells whose hidden state the answer depends on
-        are added to. No direct
-        start-to-goal link: between two fill ends it could run along the
-        boundary, which is the one place a travel must not be."""
+        are added to.
+
+        The path is the one laid: the graph's cheapest, then shortcut, and
+        the cost is that path's. An order search compares travels by what
+        will be laid, not by the graph's route before the shortcut, which
+        could be twice as long. Start and goal are joined straight too,
+        when no piece of that runs along the boundary, which is the one
+        place a travel must not be, with one exception: a join along the
+        boundary between two cells' neighbouring line ends (see
+        _side_joins) is the fill's own step, and goes first."""
         n0 = len(self.nodes)
         nodes = self.nodes + [start] + list(goals)
         adj = [list(a) for a in self.cadj] + [[] for _ in range(1 + len(goals))]
@@ -1340,14 +1809,16 @@ class _Router(object):
                 if x in self._hung:
                     unfold(self._hung[x])  # the midpoint it hangs from, if folded
 
-        for node, length, pieces in self._attach(start):
+        for node, length, pieces, via in self._attach(start):
             unfold(node)
-            adj[n0].append((node, length, pieces, ()))
-            adj[node].append((n0, length, pieces, ()))
+            adj[n0].append((node, length, pieces, via))
+            adj[node].append((n0, length, pieces, via[::-1]))
         for g, goal in enumerate(goals):
-            for node, length, pieces in self._attach(goal):
+            for node, length, pieces, via in self._attach(goal):
                 unfold(node)
-                adj[node].append((n0 + 1 + g, length, pieces, ()))  # into the goal only
+                adj[node].append((n0 + 1 + g, length, pieces, via[::-1]))  # into the goal only
+            if not _same(start, goal, self.tol) and self._off_boundary(start, goal):
+                adj[n0].append((n0 + 1 + g, _dist(start, goal), self.pieces(start, goal), ()))
         relaxed = [] if read is not None else None
         dist, prev = _search(adj, n0, hidden, range(n0 + 1, n0 + 1 + len(goals)), relaxed)
         if read is not None:
@@ -1360,14 +1831,38 @@ class _Router(object):
         for g, goal in enumerate(goals):
             if _same(start, goal, self.tol):
                 out.append(((0.0, 0.0), [start, goal]))
-            elif dist[n0 + 1 + g] is not None:
-                path = _walk_back(nodes, prev, n0 + 1 + g) if paths else None
-                out.append((dist[n0 + 1 + g], path))
+                continue
+            join = self.joins.get(start, {}).get(goal)
+            if join is not None:
+                # A join along the boundary goes first: it is the fill's own
+                # step, laid as is, even where a hidden way is a little shorter.
+                if read is not None:
+                    read.update(join[1][0][1])
+                path = [start] + list(join[2]) + [goal]
+                out.append(((self.visible(path, hidden), join[0]), path if paths else None))
+                continue
+            if dist[n0 + 1 + g] is not None:
+                path = _walk_back(nodes, prev, n0 + 1 + g)
             else:
                 if read is not None:
                     read.update(range(len(self.fills)))  # the fallback reads it all
-                out.append(self._corner_route(start, goal, hidden))
+                cost, path = self._corner_route(start, goal, hidden)
+                if path is None:
+                    out.append((None, None))
+                    continue
+            path = self.shortcut(path, hidden, read)
+            cost = (self.visible(path, hidden),
+                    sum(_dist(a, b) for a, b in zip(path, path[1:])))
+            out.append((cost, path if paths else None))
         return out
+
+    def floors(self, start, goals, everything):
+        """For each goal, a length no travel from start to it is shorter
+        than, whatever is filled: the straight distance. A laid travel is
+        the shortcut of a route, and a shortcut can be shorter for another
+        filled set than for every cell to come, so the graph's route with
+        nothing filled is no floor here."""
+        return tuple(_dist(start, g) for g in goals)
 
     def costs(self, start, goals, hidden):
         """route's costs alone (None for an unreachable goal), remembered.
@@ -1436,7 +1931,7 @@ class _Router(object):
             return None, None
         return dist[g], _walk_back(nodes, prev, g)
 
-    def shortcut(self, path, hidden):
+    def shortcut(self, path, hidden, read=None):
         """Cut the doubling back that routing through midpoints leaves.
 
         Going to a line's midpoint and coming back is pointless when a later
@@ -1444,11 +1939,17 @@ class _Router(object):
         to the farthest later point that is nearer than the next hop, when
         the jump stays in the region and shows no more than the stretch it
         replaces. The bound keeps the jumps local, so the path does not grow
-        a long run along the boundary.
+        a long run along the boundary. read, if given, gets the cells of
+        every piece it weighs: its answer depends on their hidden state.
         """
+        def seen(pieces):
+            if read is not None and pieces:
+                for _, cells in pieces:
+                    read.update(cells)
+            return pieces
         shown = [0.0]
         for a, b in zip(path, path[1:]):
-            shown.append(shown[-1] + _shown(self.pieces(a, b), hidden))
+            shown.append(shown[-1] + _shown(seen(self.pieces(a, b)), hidden))
         out = [path[0]]
         i = 0
         while i < len(path) - 1:
@@ -1457,7 +1958,7 @@ class _Router(object):
             for j in range(len(path) - 1, i + 1, -1):
                 if _dist(path[i], path[j]) >= hop:
                     continue
-                pieces = self.pieces(path[i], path[j])
+                pieces = seen(self.pieces(path[i], path[j]))
                 if pieces is not None and _shown(pieces, hidden) <= shown[j] - shown[i] + self.tol:
                     nxt = j
                     break
@@ -1511,7 +2012,7 @@ def travel(dec, fills, unfilled, start, goal, tol=DEFAULT_TOL):
     _, path = router.route(start, [goal], hidden)[0]
     if path is None:
         raise ValueError("start and goal lie in separate pieces of the region")
-    return router.shortcut(path, hidden)
+    return path
 
 
 def visible_length(path, dec, fills, unfilled, tol=DEFAULT_TOL):
@@ -1801,7 +2302,7 @@ def _greedy(router, fills, todo, start, first):
             raise ValueError("the cells left lie in another piece of the region")
         _, k = min(reachable)
         c, d = cands[k]
-        path = router.shortcut(routes[k][1], hidden)
+        path = routes[k][1]
         if not _same(path[0], path[-1], router.tol):
             pieces.append(Piece(TRAVEL, path, visible=router.visible(path, hidden)))
         pos = take(c, d)
@@ -1908,22 +2409,14 @@ def _floor(costs):
 
 def _gaps(router, fills, a, b):
     """gaps[d][e]: no travel from the end of cell a walked d to the start
-    of cell b walked e is shorter than this, whatever is filled: the
-    shortest such travel when every cell is still to come, so that none
-    shows and only length counts. Every travel runs on the same graph, so
-    its length is at least that. Where the graph does not join them, the
-    straight distance."""
+    of cell b walked e is shorter than this, whatever is filled. Each
+    router says what holds for its travels (see floors)."""
     key = (a, b)
     found = router._gaps.get(key)
     if found is None:
         everything = frozenset(range(len(fills)))
         entries = _entries(fills, b)
-        found = []
-        for d in range(4):
-            exit_ = fills[a].walks[d][-1]
-            found.append(tuple(cost[1] if cost is not None else _dist(exit_, q)
-                               for q, cost in zip(entries, router.costs(exit_, entries, everything))))
-        found = tuple(found)
+        found = tuple(router.floors(fills[a].walks[d][-1], entries, everything) for d in range(4))
         router._gaps[key] = found
     return found
 
@@ -2126,7 +2619,6 @@ def _assemble(router, fills, cells, walks, start):
         if pos is not None:
             hidden = frozenset(cells[i:])
             _, path = router.route(pos, [walk[0]], hidden)[0]
-            path = router.shortcut(path, hidden)
             if not _same(path[0], path[-1], router.tol):
                 pieces.append(Piece(TRAVEL, path, visible=router.visible(path, hidden),
                                     visible_parts=router.visible_parts(path, hidden)))
@@ -2534,6 +3026,15 @@ class _OutsideRouter(object):
         """Which piece of the outside the end p opens onto, None if shut in."""
         i = self._node.get(p)
         return None if i is None else self.comp[i]
+
+    def floors(self, start, goals, everything):
+        """For each goal, a length no travel from start to it is shorter
+        than, whatever is filled: the shortest such travel when every cell
+        is still to come, so that none shows and only length counts. Every
+        travel runs on the same table, so its length is at least that.
+        Where the table does not join them, the straight distance."""
+        return tuple(cost[1] if cost is not None else _dist(start, q)
+                     for q, cost in zip(goals, self.costs(start, goals, everything)))
 
     def costs(self, start, goals, hidden=None):
         i = self._node.get(start)

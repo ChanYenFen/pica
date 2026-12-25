@@ -1,6 +1,8 @@
 """
 Plan Coverage Component for Pica
-GH entry point: one path over a closed region, cells in order joined by travels (geometry_utils.plan_coverage_native).
+GH entry point: one path over a closed region, cells in order joined by travels
+(coverage_path.hatch_region, then plan). Pure Python for now: the travel graph's geometric
+base layer is not yet in C++, so this shell and the C# Plan Coverage give different plans.
 """
 
 import math
@@ -21,12 +23,9 @@ except ImportError:
 from pica_core import _reload
 
 _reload.unload_modules("pica_core.coverage_path")
-_reload.unload_modules("pica_core.misc")
-_reload.unload_modules("pica_core.geometry_utils")
 _reload.unload_modules("rhino_utils.plane_rings")
 
-from pica_core.coverage_path import FILL, KICKS, ZIGZAG, Coverage
-from pica_core.geometry_utils import plan_coverage_native
+from pica_core.coverage_path import FILL, KICKS, ZIGZAG, Coverage, hatch_region, plan
 from rhino_utils.plane_rings import resolve_chord_tolerance, to_rings
 
 
@@ -70,9 +69,9 @@ if __name__ == "__main__":
             if origin is not None:
                 ok, lp = src_plane.RemapToPlaneSpace(origin)
                 origin = (lp.X, lp.Y) if ok else (origin.X, origin.Y)
-            _, _, result = plan_coverage_native(rings, float(spacing), angle=sweep,  # type: ignore
-                                                phase=grid_phase, link=link_mode,
-                                                start=origin, kicks=restarts)
+            dec, cell_fills = hatch_region(rings, float(spacing), angle=sweep,  # type: ignore
+                                           phase=grid_phase, link=link_mode)
+            result = plan(dec, cell_fills, start=origin, kicks=restarts)
         except (ValueError, NameError, TypeError) as e:
             print("[pica_core] %s" % e)
             result = None

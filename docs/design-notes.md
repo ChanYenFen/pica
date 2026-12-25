@@ -706,6 +706,15 @@ their own sections above, under *Verified*.
   row because the bridge used to be under 0.1%; that reason expired with the
   pair loop. Add the row before optimising either side.
 
+- **Coverage path: the base layer and the joins are Python only
+  (2026-12-25).** The C++ router (and so the C# components) still runs
+  the midline alone, so the native-vs-Python plan tests fail until the
+  port; the GHPython shells for Plan Coverage and Plan Coverage Along run
+  the Python planner meanwhile. Then restore the 36-hole
+  `plan_coverage_along` row in `cases.py`. Dense along case, ad hoc,
+  Python: 21 curves of 400 points on a plate with 4 holes 3.9 s, 9 holes
+  20.3 s (before the layer, 9 holes ran over 50 minutes in the fallback).
+
 - **Coverage path, as of 2026-11-30.**
   - *An 83-cell region takes about 29 s natively on windows-amd64, no kicks,
     down from 56 s (2026-11-25, ad hoc, three runs each, medians; this
@@ -1082,6 +1091,69 @@ cannot cross between them. For that case `travel` falls back to the same
 cost over the cells' corners, which passes through the point contact; it
 hugs the boundary, which is why it is the fallback and not the rule. Only
 start and goal in separate pieces of the region raise.
+
+*A geometric base layer under the midline (2026-12-25, Python only).*
+The midline left cells cut off, and then every travel to them took the
+corner fallback: a link into a cell is straight, so a cell whose one row
+arches over a hole could take none, and a cell with no rows had no nodes
+at all. Along given fill lines both are common; a 36-hole plate along
+curves never finished (it is left out of `cases.py` for that reason).
+Patching only the links that fail was tried and dropped: Fen does not
+want the algorithm to grow special cases. Instead `_base_layer` adds the
+geometry under the fill's graph, in every cell, rows or not:
+
+- every portal's midpoint, joined to the fill lines as a walk end is:
+  along the line it lies on to that line's midpoint, and straight across
+  the rows to the nearest line on each side, then along that line;
+- for each corner where a cell's outline turns in on the region boundary,
+  a node halfway along the bisector to the first wall (a travel may not
+  touch the corner itself);
+- in each cell, its nodes linked wherever the straight segment stays in
+  the region with no piece on the boundary, thinned by a Gabriel rule
+  under visibility: a pair is dropped when a third node both see lies in
+  the circle on it as diameter, so the way round is at most √2 as long.
+
+Walk ends attach to the base nodes of their cells by the same rule, and
+along their own line to its midpoint. Start and goal are now also joined
+straight when that segment stays off the boundary (the earlier "no direct
+end-to-end link" above). A vertex of a fill line is no node: a first
+version used them, and on lines flattened to 640 points the graph took
+353 s to build (ad hoc); Fen's first Grasshopper try, 21 fill curves,
+took 30 s. When a portal lies on the one row of a cell of no area (a row
+running from a hole to the outer boundary), the portal's midpoint is the
+row's: the two nodes are linked where they meet, or the cells on either
+side are cut off. `test_every_walk_end_reaches_every_entry_without_the_fallback`
+fails on all four of its shapes without the layer.
+
+*Travel costs after the shortcut.* With the base layer, grid plans got
+4% longer (ad hoc, 40 random inputs): the search optimised the route
+before the shortcut, and the midline's routes happened to straighten
+well. `route()` now returns the shortcut path and its own cost, so an
+order search compares what will be laid; callers no longer shortcut
+again. The graph's cost is then no floor for `_gaps`, so `_Router.floors`
+is the straight distance; `_OutsideRouter` keeps its old floor and
+`plan_outside` is unchanged.
+
+*Joins along the boundary (2026-12-25, Fen's rule).* Going round a ring,
+the ends of the fill lines on it come one after another. Where two
+neighbours belong to different cells and the boundary between them lies
+in those two cells alone, that stretch is the join a zig-zag over both
+cells would make from one line to the next, and the fill itself makes
+such joins along the boundary. So it counts as the fill's own step, as a
+hop does: hidden while either cell is still to be filled. Before, such a
+stretch counted as shown over the cell just filled, and a travel between
+the two ends took a hidden detour: across the rows onto the other line
+and along it to its end (10.4 against 7.7 on Fen's test shape, ad hoc).
+Fen's rule is that the join goes first: `route()` lays it as it is when
+start and goal are such a pair, without searching, even where a hidden
+way is a little shorter. On 40 random inputs (ad hoc): along travel
+2509 → 2103, grid 3110 → 2211, visible not up, 0 fallbacks, and both
+faster (108 → 65 s, 115 → 59 s). Seven plans got longer; they come out
+the same with the join as one more candidate instead of first, so it is
+the local search landing elsewhere, not the rule. A join is used only
+between that exact pair of ends, not inside a longer route.
+`test_a_travel_from_cell_to_cell_takes_the_join_along_the_side` fails
+without joins.
 
 The travel also has to cross the cell it leaves: the last fill line stops
 inside it, below its top row. `travel` takes the unfilled set from its

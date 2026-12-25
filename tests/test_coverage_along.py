@@ -29,6 +29,7 @@ from pica_core.coverage_path import (
     REVERSE,
     TRAVEL,
     ZIGZAG,
+    _Router,
     _segment_inside_union,
     plan,
     polygon_area,
@@ -347,6 +348,53 @@ def test_plan_passes_cells_with_no_rows():
     dec = decompose_along([SQUARE, HOLE], _across([2.0]))
     fills = fill_along(dec)
     _check_plan(dec, fills, plan(dec, fills))
+
+
+def _wavy_at(ys, amp, n=50):
+    """Lines bending up and down by amp about each height in ys."""
+    return [[(-0.5 + 5.0 * k / n, y + amp * math.sin(1.5 * (-0.5 + 5.0 * k / n)))
+             for k in range(n + 1)] for y in ys]
+
+
+@pytest.mark.parametrize("rings,lines", [
+    ([SQUARE, HOLE], _wavy_at([0.5, 1.5, 2.5, 3.5], 0.3)),
+    ([U_SHAPE], _wavy_at([0.5, 1.5, 2.5], 0.4)),
+    ([SQUARE, HOLE], _across([2.0])),
+    ([SQUARE, HOLE], _wavy_at([0.5, 1.5, 2.5, 3.5], 0.6)),
+], ids=["arching-rows", "arching-arms", "no-rows", "no-area"])
+def test_every_walk_end_reaches_every_entry_without_the_fallback(rings, lines, monkeypatch):
+    """From each walk end to each other cell's entry, everything unfilled
+    or only the goal's cell, the travel graph finds a way inside the cells:
+    the corner fallback is never asked. Before the base layer it was, on
+    all four: a cell whose one row arches over a hole took no straight
+    link in, a cell with no rows had no nodes, and so the cells beyond
+    were cut off. On the last, two cells of no area lie on a row from the
+    hole to the outer boundary, and the portals on either side of each
+    meet at that row's midpoint: they must be joined there."""
+    dec = decompose_along(rings, lines)
+    fills = fill_along(dec)
+    router = _Router(dec, fills, 1e-9)
+
+    def fallback(*args):
+        raise AssertionError("corner fallback asked")
+
+    monkeypatch.setattr(router, "_corner_route", fallback)
+    outlines = [c.outline for c in dec.cells]
+    n = len(dec.cells)
+    asked = 0
+    for a in range(n):
+        for b in range(n):
+            if a == b or not fills[a].lines or not fills[b].lines:
+                continue
+            for e in {w[-1] for w in fills[a].walks}:
+                for g in {w[0] for w in fills[b].walks}:
+                    for hidden in (frozenset(range(n)), frozenset([b])):
+                        _, path = router.route(e, [g], hidden)[0]
+                        assert path[0] == e and path[-1] == g
+                        for p, q in zip(path, path[1:]):
+                            assert _segment_inside_union(p, q, outlines, 1e-9), (p, q)
+                        asked += 1
+    assert asked > 0
 
 
 def test_plan_from_a_given_start():
