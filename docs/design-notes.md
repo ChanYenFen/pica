@@ -706,14 +706,19 @@ their own sections above, under *Verified*.
   row because the bridge used to be under 0.1%; that reason expired with the
   pair loop. Add the row before optimising either side.
 
-- **Coverage path: the base layer and the joins are Python only
-  (2026-12-25).** The C++ router (and so the C# components) still runs
-  the midline alone, so the native-vs-Python plan tests fail until the
-  port; the GHPython shells for Plan Coverage and Plan Coverage Along run
-  the Python planner meanwhile. Then restore the 36-hole
-  `plan_coverage_along` row in `cases.py`. Dense along case, ad hoc,
-  Python: 21 curves of 400 points on a plate with 4 holes 3.9 s, 9 holes
-  20.3 s (before the layer, 9 holes ran over 50 minutes in the fallback).
+- **Coverage path: the base layer and the joins, ported to C++
+  (2026-12-26).** `router.hpp` follows the Python step for step, node
+  and link order included, so plans are identical: the native-vs-Python
+  tests pass, and on 80 random plans (40 inputs, along and grid) every
+  order, piece and length matched to the bit (ad hoc). No export changed,
+  so the ABI stays at 10. Open: the DLL from CI to commit beside the
+  dylib, and the 36-hole `plan_coverage_along` row to restore in
+  `cases.py` and run on an idle Mac. Ad hoc, darwin-x86_64, a busy
+  machine: 21 curves of 400 points on a plate with 4 holes 0.19 s native
+  (3.9 s Python), 9 holes 0.67 s (63 s), 36 holes 80 s native, travel
+  809, nothing shown; before the layer, 9 holes ran over 50 minutes in
+  the fallback and 36 never finished. Python on the 40 inputs: along
+  64 s against 3.9 s native, grid 58 s against 3.4 s.
 
 - **Coverage path, as of 2026-11-30.**
   - *An 83-cell region takes about 29 s natively on windows-amd64, no kicks,
@@ -1092,7 +1097,7 @@ cost over the cells' corners, which passes through the point contact; it
 hugs the boundary, which is why it is the fallback and not the rule. Only
 start and goal in separate pieces of the region raise.
 
-*A geometric base layer under the midline (2026-12-25, Python only).*
+*A geometric base layer under the midline (2026-12-25; in C++ 2026-12-26).*
 The midline left cells cut off, and then every travel to them took the
 corner fallback: a link into a cell is straight, so a cell whose one row
 arches over a hole could take none, and a cell with no rows had no nodes

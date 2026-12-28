@@ -21,8 +21,8 @@ from pica_core.coverage_path import plan, plan_outside
 from pica_core.geometry_utils import (hatch_along_native, plan_coverage_along_native,
                                       plan_coverage_outside_along_native)
 
-from test_coverage_along import (HOLE, SHAPES, SMALL_HOLE, SQUARE, _across, _check, _check_plan,
-                                 _wavy)
+from test_coverage_along import (HOLE, SHAPES, SMALL_HOLE, SQUARE, U_SHAPE, _across, _check,
+                                 _check_plan, _wavy, _wavy_at)
 import test_coverage_outside as outside
 from test_coverage_native import _close, _same_points
 
@@ -52,6 +52,10 @@ CASES.update({
     "wavy-fine": ([SQUARE], _wavy(3, n=200), {}),
     "round-holes": ([_round(), _round(24, 2.5, (-4.0, 1.0)), _round(24, 2.0, (4.0, -2.0))],
                     _bent_lines(39, -10.0, 10.0), {}),
+    # The base layer's cases: rows arching over a hole, and cells of no area.
+    "arching-rows": ([SQUARE, HOLE], _wavy_at([0.5, 1.5, 2.5, 3.5], 0.3), {}),
+    "arching-arms": ([U_SHAPE], _wavy_at([0.5, 1.5, 2.5], 0.4), {}),
+    "no-area": ([SQUARE, HOLE], _wavy_at([0.5, 1.5, 2.5, 3.5], 0.6), {}),
 })
 
 
@@ -151,6 +155,32 @@ def _outside_both(rings, lines, clearance, extend=0.0, start=outside.START, kick
     _same_fills(fills, got_fills)
     _same_plan(ref, got)
     return dec, fills, got
+
+
+@pytest.mark.parametrize("name", ["one-line-through-hole", "no-area"])
+def test_visible_parts_match_python_where_travel_shows(name):
+    """Most plans show nothing, so their parts are empty. Here some travel
+    shows, across cells with no rows, and Python's router costs the
+    native plan's own travels."""
+    from pica_core.coverage_path import FILL, _Router
+    rings, lines, kw = CASES[name]
+    _, _, got = plan_coverage_along_native(rings, lines, **kw)
+    assert got.visible_length > 0.0
+    dec = decompose_along(rings, lines, **kw)
+    fills = fill_along(dec)
+    router = _Router(dec, fills, 1e-9)
+    left = set(c for c, _ in got.order)
+    for piece in got.pieces:
+        if piece.kind == FILL:
+            left.discard(piece.cell)
+            continue
+        hidden = frozenset(left)
+        want = router.visible_parts(piece.points, hidden)
+        assert len(piece.visible_parts) == len(want)
+        for a, b in zip(piece.visible_parts, want):
+            _same_points(a, b)
+        total = sum(math.dist(p, q) for part in piece.visible_parts for p, q in zip(part, part[1:]))
+        assert total == pytest.approx(piece.visible, abs=1e-9)
 
 
 @pytest.mark.parametrize("extend", [0.0, 0.3, -0.3])

@@ -178,6 +178,18 @@ std::vector<Pt> strip_closing(const std::vector<Pt>& ring) {
     return pts;
 }
 
+// polygon_area: signed shoelace area, positive for counter-clockwise.
+double polygon_area(const std::vector<Pt>& ring) {
+    size_t n = ring.size();
+    double s = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const Pt& a = ring[i];
+        const Pt& b = ring[(i + 1) % n];
+        s += a.x * b.y - b.x * a.y;
+    }
+    return 0.5 * s;
+}
+
 Decomposition decompose(const std::vector<std::vector<Pt>>& rings, double angle, double tol) {
     if (tol < 0.0)
         throw Error{CP_ERR_NEGATIVE_TOL};

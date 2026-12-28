@@ -829,6 +829,12 @@ def _on_line(p, line, tol):
     return any(_on_segment(p, a, b, tol) for a, b in zip(line, line[1:]))
 
 
+def _sq(a, b):
+    """Squared distance, multiplied out as the C++ does."""
+    dx, dy = a[0] - b[0], a[1] - b[1]
+    return dx * dx + dy * dy
+
+
 def _along_to_mid(p, line, tol):
     """The way from p, on line, along it to the line's midpoint: p, the
     line's points between, the midpoint. None if p is not on it."""
@@ -1456,11 +1462,10 @@ class _Router(object):
                     if key in done:
                         continue
                     a, b = self.nodes[u], self.nodes[w]
-                    d2 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+                    d2 = _sq(a, b)
                     if any(
                             x != u and x != w and (u, x) in sees and (x, w) in sees
-                            and (a[0] - self.nodes[x][0]) ** 2 + (a[1] - self.nodes[x][1]) ** 2
-                            + (b[0] - self.nodes[x][0]) ** 2 + (b[1] - self.nodes[x][1]) ** 2 < d2
+                            and _sq(a, self.nodes[x]) + _sq(b, self.nodes[x]) < d2
                             for x in ns):
                         continue
                     done.add(key)
@@ -1743,11 +1748,10 @@ class _Router(object):
             sees = self._cell_sees[c]
             for x in seen:
                 q = self.nodes[x]
-                d2 = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2
+                d2 = _sq(p, q)
                 if any(
                         w != x and (w, x) in sees
-                        and (p[0] - self.nodes[w][0]) ** 2 + (p[1] - self.nodes[w][1]) ** 2
-                        + (q[0] - self.nodes[w][0]) ** 2 + (q[1] - self.nodes[w][1]) ** 2 < d2
+                        and _sq(p, self.nodes[w]) + _sq(q, self.nodes[w]) < d2
                         for w in seen):
                     continue
                 base.append(x)
