@@ -711,14 +711,31 @@ their own sections above, under *Verified*.
   and link order included, so plans are identical: the native-vs-Python
   tests pass, and on 80 random plans (40 inputs, along and grid) every
   order, piece and length matched to the bit (ad hoc). No export changed,
-  so the ABI stays at 10. Open: the DLL from CI to commit beside the
-  dylib, and the 36-hole `plan_coverage_along` row to restore in
-  `cases.py` and run on an idle Mac. Ad hoc, darwin-x86_64, a busy
-  machine: 21 curves of 400 points on a plate with 4 holes 0.19 s native
-  (3.9 s Python), 9 holes 0.67 s (63 s), 36 holes 80 s native, travel
-  809, nothing shown; before the layer, 9 holes ran over 50 minutes in
-  the fallback and 36 never finished. Python on the 40 inputs: along
-  64 s against 3.9 s native, grid 58 s against 3.4 s.
+  so the ABI stays at 10; the DLL is the CI build of the port, and the
+  36-hole `plan_coverage_along` row is back in `cases.py`. Ad hoc,
+  darwin-x86_64, a busy machine: 21 curves of 400 points on a plate with
+  4 holes 0.19 s native (3.9 s Python), 9 holes 0.67 s (63 s), 36 holes
+  80 s native, travel 809, nothing shown; before the layer, 9 holes ran
+  over 50 minutes in the fallback and 36 never finished. Python on the
+  40 inputs: along 64 s against 3.9 s native, grid 58 s against 3.4 s.
+
+- **Coverage path: the base layer made easy plans slower (2026-12-28).**
+  `baseline-darwin-x86_64-20261228-coverage-heavy` against
+  `…-20261223-coverage-heavy`, same Mac: travel fell in every
+  `plan_coverage` and `plan_coverage_along` row that has any, mostly by
+  30–50%, visible went to 0 everywhere, and the 36-hole along row now
+  finishes (77 s, 96 cells). But time grew most where the plan is
+  easiest or the input densest: `plan_coverage` holes0, one cell and no
+  travel, 1.5 ms → 60 ms; spacing0.125 (1801 lines) 86 ms → 2.1 s;
+  hole_v384 90 ms → 1.8 s; holes36 65 s → 154 s. Only the rows that used
+  to fall back got faster (along holes9 3.1 → 1.9 s, holes16 7.5 →
+  4.7 s). `resample_on_lattice`, untouched, ran about 1.5× faster in the
+  second run, so between the two runs differences under about 1.5× may
+  be the machine; 20–40× is not. Suspected, not measured: the layer is
+  built whole whatever the plan needs, and its in-cell links test pairs
+  of nodes. Next: profile where the time goes, then look for a pruning
+  that can be proved not to change the plan (for one, skipping the layer
+  when no travel can need it).
 
 - **Coverage path, as of 2026-11-30.**
   - *An 83-cell region takes about 29 s natively on windows-amd64, no kicks,

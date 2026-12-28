@@ -1170,10 +1170,9 @@ def _hatch_along_cases():
 
 
 def _plan_coverage_along_cases():
-    # 36 holes is left out until it is understood: on 2026-12-22 it ran 47
-    # minutes of CPU without finishing, in plan's local search, where the
-    # 16-hole row took 6.25 s. Whether that search is only slow there or
-    # never converges is not known yet.
+    # The 36-hole row was left out from 2026-12-23 until the travel graph's
+    # base layer (2026-12-26): before it, cut-off cells sent travels to the
+    # corner fallback and the row ran 47 minutes of CPU without finishing.
     group = "plan_coverage_along"
     return [
         _cover_case(group, name, setup=_along_setup(h, n, k),
@@ -1181,7 +1180,6 @@ def _plan_coverage_along_cases():
                     axis=_along_axis(h, n, k, kicks=0), observe=_observe_plan,
                     heavy=(h >= 4))
         for name, h, n, k in _along_sweeps()
-        if h < 6
     ]
 
 
