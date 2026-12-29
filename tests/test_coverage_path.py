@@ -10,6 +10,7 @@ a vertex exactly on a slab boundary, a horizontal edge, a hole, a pinch.
 import itertools
 import math
 import os
+import random
 import sys
 
 import pytest
@@ -27,6 +28,7 @@ from pica_core.coverage_path import (
     ZIGZAG,
     FILL,
     TRAVEL,
+    _EdgeGrid,
     _Router,
     _backward,
     _foot_on_segment,
@@ -1169,6 +1171,46 @@ def test_the_gabriel_box_links_what_testing_every_node_links(rings, angle, spaci
     every._ensure_graph()
     assert max(map(len, boxed._cell_nodes)) > 20
     assert boxed.adj == every.adj
+
+
+@pytest.mark.parametrize("rings,angle", [
+    ([SQUARE, HOLE], 0.4),
+    ([HEX, _round(2.0, 2.0, 1.0, 96)], 0.2),
+    ([COMB], 0.3),
+    (_band(3), 1.1),
+], ids=["donut", "hex-round", "comb", "band"])
+def test_the_edge_grid_finds_what_testing_every_edge_finds(rings, angle, monkeypatch):
+    """Containment, sight within a cell and the cutting of a segment into
+    pieces look only at the edges on the grid squares their box meets
+    (_EdgeGrid). Against testing every edge, on random points and
+    segments and on the outline's own vertices and edge midpoints (where
+    the touching cases are), every answer is the same. The grid is used
+    on every cell here, however few its edges."""
+    rng = random.Random(7)
+    dec = decompose(rings, angle=angle)
+    fills = fill_cells(dec, 0.3, phase=0.1)
+    router = _Router(dec, fills, 1e-9)
+    xs = [v[0] for r in dec.rings for v in r]
+    ys = [v[1] for r in dec.rings for v in r]
+    on_outline = [v for r in dec.rings for v in r]
+    on_outline += [((r[i][0] + r[i - 1][0]) / 2, (r[i][1] + r[i - 1][1]) / 2)
+                   for r in dec.rings for i in range(len(r))]
+    points = on_outline + [(rng.uniform(min(xs), max(xs)), rng.uniform(min(ys), max(ys)))
+                           for _ in range(300)]
+    segments = [(rng.choice(points), rng.choice(points)) for _ in range(1500)]
+    segments += [(r[i - 1], r[i]) for r in dec.rings for i in range(len(r))]
+
+    def answers():
+        cells = range(len(dec.cells))
+        return ([[router._contains(c, p) for c in cells] for p in points],
+                [router._cut_spans(a, b) for a, b in segments],
+                [[router._sees_in(c, a, b) for c in cells] for a, b in segments])
+    monkeypatch.setattr(_EdgeGrid, "linear_below", 0)
+    gridded = answers()
+    monkeypatch.setattr(_EdgeGrid, "linear_below", math.inf)
+    every = answers()
+    assert gridded == every
+    assert any(spans for spans in every[1])
 
 
 def test_a_plan_that_routes_nothing_builds_no_base_layer(monkeypatch):

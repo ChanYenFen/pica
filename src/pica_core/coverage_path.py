@@ -154,6 +154,59 @@ def _bands(ring):
     return y0, h, buckets
 
 
+class _EdgeGrid(object):
+    """A cell's boxed edges, (p, q, xmin, ymin, xmax, ymax), on a grid of
+    about sqrt(n) by sqrt(n): each edge is listed in every grid square its
+    box meets. When an edge's box meets a query box, the two share a
+    point, and the square of that point is among the edge's and among the
+    query's, because the square of x (and of y) never decreases as x
+    does; so near() finds every edge whose box meets the query's, and a
+    test over those keeps exactly the edges a test over all would.
+
+    A cell of fewer than linear_below edges is scanned plainly, which is
+    faster in Python and keeps the same edges. 0 always uses the grid,
+    infinity never; the guard test compares the two."""
+
+    linear_below = 64
+
+    def __init__(self, edges):
+        self.edges = edges
+        self.k = k = max(1, int(math.sqrt(len(edges))))
+        if edges:
+            x0, y0 = min(e[2] for e in edges), min(e[3] for e in edges)
+            x1, y1 = max(e[4] for e in edges), max(e[5] for e in edges)
+        else:
+            x0 = y0 = x1 = y1 = 0.0
+        # Per axis: where the grid starts and how wide a square is.
+        self.ax = (x0, (x1 - x0) / k if x1 > x0 else 1.0)
+        self.ay = (y0, (y1 - y0) / k if y1 > y0 else 1.0)
+        self.squares = [[] for _ in range(k * k)]
+        for i, e in enumerate(edges):
+            for r in range(self._square(e[3], self.ay), self._square(e[5], self.ay) + 1):
+                for c in range(self._square(e[2], self.ax), self._square(e[4], self.ax) + 1):
+                    self.squares[r * k + c].append(i)
+
+    def _square(self, v, axis):
+        """The column (or row) of coordinate v, clamped to the grid."""
+        f = (v - axis[0]) / axis[1]
+        return 0 if f < 0.0 else (self.k - 1 if f >= self.k else int(f))
+
+    def near(self, bx0, by0, bx1, by1):
+        """The edges whose box meets [bx0, bx1] x [by0, by1], each once, in
+        no particular order."""
+        if len(self.edges) < self.linear_below:
+            found = self.edges
+        else:
+            k = self.k
+            c0, c1 = self._square(bx0, self.ax), self._square(bx1, self.ax)
+            ids = set()
+            for r in range(self._square(by0, self.ay), self._square(by1, self.ay) + 1):
+                for c in range(c0, c1 + 1):
+                    ids.update(self.squares[r * k + c])
+            found = [self.edges[i] for i in ids]
+        return [e for e in found if e[2] <= bx1 and bx0 <= e[4] and e[3] <= by1 and by0 <= e[5]]
+
+
 def _in_banded_ring(pt, banded):
     """_point_in_ring over the band holding pt: the same crossings, so the
     same answer."""
@@ -1040,6 +1093,7 @@ class _Router(object):
                               max(p[0], q[0]) + tol, max(p[1], q[1]) + tol))
             self._edges.append(edges)
             self._bands.append(_bands(ring))
+        self._grids = [_EdgeGrid(edges) for edges in self._edges]
 
         # A fill line may sit on the region boundary itself (the grid landed
         # on a cell's top or bottom row, and that row is a hole's edge); its
@@ -1564,15 +1618,14 @@ class _Router(object):
         tol = self.tol
         bx0, by0 = min(a[0], b[0]) - tol, min(a[1], b[1]) - tol
         bx1, by1 = max(a[0], b[0]) + tol, max(a[1], b[1]) + tol
-        for q0, q1, ex0, ey0, ex1, ey1 in self._edges[c]:
-            if ex0 <= bx1 and bx0 <= ex1 and ey0 <= by1 and by0 <= ey1:
-                d1 = (q1[0] - q0[0]) * (a[1] - q0[1]) - (q1[1] - q0[1]) * (a[0] - q0[0])
-                d2 = (q1[0] - q0[0]) * (b[1] - q0[1]) - (q1[1] - q0[1]) * (b[0] - q0[0])
-                d3 = (b[0] - a[0]) * (q0[1] - a[1]) - (b[1] - a[1]) * (q0[0] - a[0])
-                d4 = (b[0] - a[0]) * (q1[1] - a[1]) - (b[1] - a[1]) * (q1[0] - a[0])
-                if ((d1 > tol and d2 < -tol) or (d1 < -tol and d2 > tol)) and \
-                        ((d3 > tol and d4 < -tol) or (d3 < -tol and d4 > tol)):
-                    return False
+        for q0, q1, _, _, _, _ in self._grids[c].near(bx0, by0, bx1, by1):
+            d1 = (q1[0] - q0[0]) * (a[1] - q0[1]) - (q1[1] - q0[1]) * (a[0] - q0[0])
+            d2 = (q1[0] - q0[0]) * (b[1] - q0[1]) - (q1[1] - q0[1]) * (b[0] - q0[0])
+            d3 = (b[0] - a[0]) * (q0[1] - a[1]) - (b[1] - a[1]) * (q0[0] - a[0])
+            d4 = (b[0] - a[0]) * (q1[1] - a[1]) - (b[1] - a[1]) * (q1[0] - a[0])
+            if ((d1 > tol and d2 < -tol) or (d1 < -tol and d2 > tol)) and \
+                    ((d3 > tol and d4 < -tol) or (d3 < -tol and d4 > tol)):
+                return False
         return self._contains(c, _mid(a, b))
 
     def _contract(self):
@@ -1660,10 +1713,7 @@ class _Router(object):
         if _in_banded_ring(p, self._bands[c]):
             return True
         x, y = p
-        for q0, q1, x0, y0, x1, y1 in self._edges[c]:
-            if x0 <= x <= x1 and y0 <= y <= y1 and _on_segment(p, q0, q1, self.tol):
-                return True
-        return False
+        return any(_on_segment(p, e[0], e[1], self.tol) for e in self._grids[c].near(x, y, x, y))
 
     def _cut_into_pieces(self, a, b):
         spans = self._cut_spans(a, b)
@@ -1692,9 +1742,8 @@ class _Router(object):
         near = []
         for c, (x0, y0, x1, y1) in enumerate(self._boxes):
             if x0 <= bx1 and bx0 <= x1 and y0 <= by1 and by0 <= y1:
-                for q0, q1, ex0, ey0, ex1, ey1 in self._edges[c]:
-                    if ex0 <= bx1 and bx0 <= ex1 and ey0 <= by1 and by0 <= ey1:
-                        near.append((q0, q1))
+                # In no particular order: _cut_params sorts what it finds.
+                near.extend((e[0], e[1]) for e in self._grids[c].near(bx0, by0, bx1, by1))
         ts = _cut_params(a, b, near, tol)
         out = []
         for t0, t1 in zip(ts, ts[1:]):

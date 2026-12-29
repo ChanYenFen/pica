@@ -760,10 +760,32 @@ their own sections above, under *Verified*.
   cells, fill curves flattened to about 180 points each, ad hoc with
   Rhino open: 51 curves 168 → 125 ms, 201 curves 405 → 305 ms (29 and
   110 ms before the base layer); before this change its build was 80% of
-  the plan, visibility 60% of the build. Open: the pairwise visibility
-  in (1), now the larger part of such a plan and all of hole_v384's
-  remaining build; the per-route cost in (2), where on that region the
-  shortcut over the lines' many points costs over ten times the Dijkstra.
+  the plan, visibility 60% of the build.
+
+  *Visibility, next (2026-12-29), output unchanged.* Of the pairwise
+  visibility, `off_boundary` was 85% (`cut_spans` behind nearly every
+  call, the memo rarely hit) and `sees_in` 15%; a third of all samples
+  were malloc and free. Every edge test (`_contains`, `_sees_in`,
+  `_cut_spans`) now meets only the edges on the squares of a per-cell
+  grid that its box meets (`_EdgeGrid`; an edge whose box meets the
+  query's shares a point with it, and that point's square is among both,
+  since the square never decreases with x or y), each once, in no order:
+  each test's answer does not depend on the order (`_cut_params` sorts).
+  `test_the_edge_grid_finds_what_testing_every_edge_finds` checks every
+  answer against testing every edge, and fails with the query a column
+  short. Python scans cells under 64 edges plainly (faster there); C++
+  always uses the grid, so every native test runs it. C++ also no longer
+  builds cell sets that `off_boundary` never reads, and keeps the edge
+  buffer between calls. 80 random plans identical, Python and native.
+  Ad hoc, native, load about 4: the drawn region above 51 curves
+  119–124 → 73–80 ms, 201 curves 277–301 → 208–215 ms (of which
+  decompose and fill about 85 ms); hole_v384 1.66 → 1.12 s, spacing0.125
+  0.83 → 0.64 s, holes4 168 → 149 ms. In Grasshopper, the C# Plan
+  Coverage Along on that region, ad hoc: 51 curves 88–90 → 54 ms, 201
+  curves 260 → 138 ms. Open: the per-route cost in (2),
+  where on that region the shortcut over the lines' many points costs
+  over ten times the Dijkstra; and on dense input `decompose_along`
+  itself, 40% of the 201-curve call.
 
 - **Coverage path, as of 2026-11-30.**
   - *An 83-cell region takes about 29 s natively on windows-amd64, no kicks,

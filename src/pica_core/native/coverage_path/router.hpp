@@ -169,6 +169,68 @@ struct Router {
         Box b;
     };
     std::vector<std::vector<BoxEdge>> edges;
+    // _EdgeGrid: a cell's edges on a grid of about sqrt(n) by sqrt(n), each
+    // listed in every square its box meets. An edge whose box meets a query
+    // box shares a point with it, and that point's square is among both
+    // (a square never decreases as x or y does), so near() meets every
+    // edge a test over all of them would keep, once each, in no order.
+    struct EdgeGrid {
+        double x0 = 0.0, y0 = 0.0, w = 1.0, h = 1.0;
+        int k = 1;
+        std::vector<std::vector<int>> squares;
+        mutable std::vector<unsigned> stamp;  // stamp[i] == now: edge i met in this query
+        mutable unsigned now = 0;
+
+        explicit EdgeGrid(const std::vector<BoxEdge>& es) {
+            k = std::max(1, (int)std::sqrt((double)es.size()));
+            double x1 = 0.0, y1 = 0.0;
+            if (!es.empty()) {
+                x0 = es[0].b.x0; y0 = es[0].b.y0; x1 = es[0].b.x1; y1 = es[0].b.y1;
+                for (const BoxEdge& e : es) {
+                    x0 = std::min(x0, e.b.x0); y0 = std::min(y0, e.b.y0);
+                    x1 = std::max(x1, e.b.x1); y1 = std::max(y1, e.b.y1);
+                }
+            }
+            w = x1 > x0 ? (x1 - x0) / k : 1.0;
+            h = y1 > y0 ? (y1 - y0) / k : 1.0;
+            squares.assign((size_t)k * k, {});
+            stamp.assign(es.size(), 0);
+            for (size_t i = 0; i < es.size(); ++i)
+                for (int r = square(es[i].b.y0, y0, h); r <= square(es[i].b.y1, y0, h); ++r)
+                    for (int c = square(es[i].b.x0, x0, w); c <= square(es[i].b.x1, x0, w); ++c)
+                        squares[(size_t)r * k + c].push_back((int)i);
+        }
+        // The column (or row) of coordinate v, clamped to the grid: _square.
+        int square(double v, double v0, double size) const {
+            double f = (v - v0) / size;
+            return f < 0.0 ? 0 : (f >= k ? k - 1 : (int)f);
+        }
+        // f(edge) for every edge of es whose box meets q, until f returns
+        // true; returns whether it did.
+        template <class F>
+        bool any_near(const std::vector<BoxEdge>& es, const Box& q, F f) const {
+            auto meets = [&](const BoxEdge& e) {
+                return e.b.x0 <= q.x1 && q.x0 <= e.b.x1 && e.b.y0 <= q.y1 && q.y0 <= e.b.y1;
+            };
+            if (++now == 0) {  // wrapped: clear the stamps
+                std::fill(stamp.begin(), stamp.end(), 0u);
+                now = 1;
+            }
+            int c0 = square(q.x0, x0, w), c1 = square(q.x1, x0, w);
+            for (int r = square(q.y0, y0, h); r <= square(q.y1, y0, h); ++r)
+                for (int c = c0; c <= c1; ++c)
+                    for (int i : squares[(size_t)r * k + c]) {
+                        if (stamp[i] == now)
+                            continue;
+                        stamp[i] = now;
+                        if (meets(es[i]) && f(es[i]))
+                            return true;
+                    }
+            return false;
+        }
+    };
+    std::vector<EdgeGrid> grids;  // per cell, over edges[c]
+    mutable std::vector<std::pair<Pt, Pt>> near_buf;  // cut_spans' edges, kept between calls
     std::vector<Bands> bands;  // per cell, for contains
     // on_boundary: the rings' edges bucketed by y, as the Python's.
     double ob_ylo = 0.0, ob_yhi = 0.0, ob_band = 1.0;
@@ -232,6 +294,7 @@ struct Router {
                                      std::max(p.x, q.x) + tol, std::max(p.y, q.y) + tol}});
             }
             edges.push_back(es);
+            grids.emplace_back(edges.back());
         }
         {
             // on_boundary's buckets: each edge in every band its padded box meets.
@@ -845,7 +908,7 @@ struct Router {
             return it->second != 0;
         bool found = true;
         std::vector<Span> spans;
-        if (!cut_spans(key.first, key.second, spans))
+        if (!cut_spans(key.first, key.second, spans, false))
             found = false;
         else
             for (const Span& sp : spans) {
@@ -865,20 +928,17 @@ struct Router {
     bool sees_in(size_t c, const Pt& a, const Pt& b) const {
         double bx0 = std::min(a.x, b.x) - tol, by0 = std::min(a.y, b.y) - tol;
         double bx1 = std::max(a.x, b.x) + tol, by1 = std::max(a.y, b.y) + tol;
-        for (const BoxEdge& e : edges[c]) {
-            if (e.b.x0 <= bx1 && bx0 <= e.b.x1 && e.b.y0 <= by1 && by0 <= e.b.y1) {
-                const Pt& q0 = e.p;
-                const Pt& q1 = e.q;
-                double d1 = (q1.x - q0.x) * (a.y - q0.y) - (q1.y - q0.y) * (a.x - q0.x);
-                double d2 = (q1.x - q0.x) * (b.y - q0.y) - (q1.y - q0.y) * (b.x - q0.x);
-                double d3 = (b.x - a.x) * (q0.y - a.y) - (b.y - a.y) * (q0.x - a.x);
-                double d4 = (b.x - a.x) * (q1.y - a.y) - (b.y - a.y) * (q1.x - a.x);
-                if (((d1 > tol && d2 < -tol) || (d1 < -tol && d2 > tol)) &&
-                    ((d3 > tol && d4 < -tol) || (d3 < -tol && d4 > tol)))
-                    return false;
-            }
-        }
-        return contains(c, mid(a, b));
+        bool crossed = grids[c].any_near(edges[c], {bx0, by0, bx1, by1}, [&](const BoxEdge& e) {
+            const Pt& q0 = e.p;
+            const Pt& q1 = e.q;
+            double d1 = (q1.x - q0.x) * (a.y - q0.y) - (q1.y - q0.y) * (a.x - q0.x);
+            double d2 = (q1.x - q0.x) * (b.y - q0.y) - (q1.y - q0.y) * (b.x - q0.x);
+            double d3 = (b.x - a.x) * (q0.y - a.y) - (b.y - a.y) * (q0.x - a.x);
+            double d4 = (b.x - a.x) * (q1.y - a.y) - (b.y - a.y) * (q1.x - a.x);
+            return ((d1 > tol && d2 < -tol) || (d1 < -tol && d2 > tol)) &&
+                   ((d3 > tol && d4 < -tol) || (d3 < -tol && d4 > tol));
+        });
+        return !crossed && contains(c, mid(a, b));
     }
 
     int add_node(const Pt& p) {
@@ -1011,10 +1071,17 @@ struct Router {
     bool contains(size_t c, const Pt& p) const {
         if (in_banded_ring(p, bands[c]))
             return true;
-        for (const BoxEdge& e : edges[c])
-            if (e.b.x0 <= p.x && p.x <= e.b.x1 && e.b.y0 <= p.y && p.y <= e.b.y1 &&
-                on_segment(p, e.p, e.q, tol))
+        return grids[c].any_near(edges[c], {p.x, p.y, p.x, p.y},
+                                 [&](const BoxEdge& e) { return on_segment(p, e.p, e.q, tol); });
+    }
+
+    // cells_at(p).any(), without building the set.
+    bool in_some_cell(const Pt& p) const {
+        for (size_t c = 0; c < boxes.size(); ++c) {
+            const Box& b = boxes[c];
+            if (b.x0 <= p.x && p.x <= b.x1 && b.y0 <= p.y && p.y <= b.y1 && contains(c, p))
                 return true;
+        }
         return false;
     }
 
@@ -1043,8 +1110,10 @@ struct Router {
     }
 
     // cut_into_pieces with where each piece lies, t along ab: _cut_spans.
-    bool cut_spans(const Pt& a, const Pt& b, std::vector<Span>& out) const {
-        if (!cells_at(a).any() || !cells_at(b).any())
+    // Without cells, each span's cells are left empty (a span still needs
+    // one cell, or the whole fails, as with them).
+    bool cut_spans(const Pt& a, const Pt& b, std::vector<Span>& out, bool cells = true) const {
+        if (!in_some_cell(a) || !in_some_cell(b))
             return false;
         double bx0 = std::min(a.x, b.x) - tol, by0 = std::min(a.y, b.y) - tol;
         double bx1 = std::max(a.x, b.x) + tol, by1 = std::max(a.y, b.y) + tol;
@@ -1060,13 +1129,16 @@ struct Router {
         double L = norm(dx, dy);
         if (L <= tol)
             return true;  // no pieces
-        std::vector<std::pair<Pt, Pt>> near;
+        std::vector<std::pair<Pt, Pt>>& near = near_buf;
+        near.clear();
         for (size_t c = 0; c < boxes.size(); ++c) {
             const Box& bb = boxes[c];
             if (bb.x0 <= bx1 && bx0 <= bb.x1 && bb.y0 <= by1 && by0 <= bb.y1)
-                for (const BoxEdge& e : edges[c])
-                    if (e.b.x0 <= bx1 && bx0 <= e.b.x1 && e.b.y0 <= by1 && by0 <= e.b.y1)
-                        near.push_back({e.p, e.q});
+                // In no particular order: cut_params sorts what it finds.
+                grids[c].any_near(edges[c], {bx0, by0, bx1, by1}, [&](const BoxEdge& e) {
+                    near.push_back({e.p, e.q});
+                    return false;
+                });
         }
         std::vector<double> ts = cut_params(a, b, near, tol);
         for (size_t i = 0; i + 1 < ts.size(); ++i) {
@@ -1074,10 +1146,17 @@ struct Router {
             if (piece <= tol)
                 continue;
             double tm = 0.5 * (ts[i] + ts[i + 1]);
-            Bits cells = cells_at({a.x + tm * dx, a.y + tm * dy});
-            if (!cells.any())
+            Pt m{a.x + tm * dx, a.y + tm * dy};
+            if (!cells) {
+                if (!in_some_cell(m))
+                    return false;
+                out.push_back({ts[i], ts[i + 1], piece, Bits()});
+                continue;
+            }
+            Bits at = cells_at(m);
+            if (!at.any())
                 return false;
-            out.push_back({ts[i], ts[i + 1], piece, cells});
+            out.push_back({ts[i], ts[i + 1], piece, at});
         }
         return true;
     }
