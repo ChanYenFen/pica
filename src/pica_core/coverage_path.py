@@ -996,6 +996,10 @@ class _Router(object):
     one graph serves every step of an order.
     """
 
+    # The base layer's Gabriel test looks only at the nodes in the circle's
+    # x-range; False tests every node of the cell (for the guard test).
+    _gabriel_box = True
+
     def __init__(self, dec, fills, tol):
         self.tol = tol
         self.fills = fills
@@ -1212,6 +1216,19 @@ class _Router(object):
                         if node not in on_line:
                             on_line.append(node)
         self.joins = self._side_joins(dec, fills)
+        # The base layer and the contraction wait for the first route: a
+        # plan that routes nothing (one cell, no start) never needs them,
+        # and they are most of the build. Built then, they are built the
+        # same, in the same order, as here.
+        self._pending = (dec, fills, on_boundary, portal_node)
+
+    def _ensure_graph(self):
+        """Build the base layer and contract the graph, once, before the
+        first route."""
+        if self._pending is None:
+            return
+        dec, fills, on_boundary, portal_node = self._pending
+        self._pending = None
         self._base_layer(dec, fills, on_boundary, portal_node)
         self._contract()
 
@@ -1453,6 +1470,13 @@ class _Router(object):
                     if not self._off_boundary(a, b):
                         continue
                     sees[(u, w)] = sees[(w, u)] = True
+            # A third node X blocks uw when |aX|^2 + |bX|^2 < |ab|^2, that is
+            # when X lies inside the circle on ab as diameter, so within the
+            # circle's x-range: only the nodes there (by x, bisected) are
+            # tested. The range is padded far beyond rounding, so no node
+            # the test would pass is left out; the test itself is unchanged.
+            by_x = sorted(ns, key=lambda x: self.nodes[x][0])
+            xs = [self.nodes[x][0] for x in by_x]
             for i in range(len(ns)):
                 for j in range(i + 1, len(ns)):
                     u, w = ns[i], ns[j]
@@ -1463,10 +1487,17 @@ class _Router(object):
                         continue
                     a, b = self.nodes[u], self.nodes[w]
                     d2 = _sq(a, b)
+                    if self._gabriel_box:
+                        mx = 0.5 * (a[0] + b[0])
+                        r = 0.5 * math.sqrt(d2) * (1.0 + 1e-6) + 1e-9 * (1.0 + abs(mx))
+                        near = by_x[bisect.bisect_left(xs, mx - r):bisect.bisect_right(xs, mx + r)]
+                    else:
+                        near = ns
                     if any(
-                            x != u and x != w and (u, x) in sees and (x, w) in sees
+                            x != u and x != w
                             and _sq(a, self.nodes[x]) + _sq(b, self.nodes[x]) < d2
-                            for x in ns):
+                            and (u, x) in sees and (x, w) in sees
+                            for x in near):
                         continue
                     done.add(key)
                     self._link(u, w)  # seen, so its pieces exist
@@ -1723,6 +1754,7 @@ class _Router(object):
         return self._attached[p]
 
     def _find_attachments(self, p):
+        self._ensure_graph()
         targets = list(self.hops.get(p, []))
         targets.extend(self.drops.get(p, []))
         for c, f in enumerate(self.fills):
@@ -1799,6 +1831,7 @@ class _Router(object):
         place a travel must not be, with one exception: a join along the
         boundary between two cells' neighbouring line ends (see
         _side_joins) is the fill's own step, and goes first."""
+        self._ensure_graph()
         n0 = len(self.nodes)
         nodes = self.nodes + [start] + list(goals)
         adj = [list(a) for a in self.cadj] + [[] for _ in range(1 + len(goals))]

@@ -178,6 +178,8 @@ struct Router {
     std::map<Pt, std::map<Pt, Join, PtLess>, PtLess> joins;
     std::vector<std::vector<int>> cell_nodes;  // per cell: its base-layer nodes
     std::vector<std::set<std::pair<int, int>>> cell_sees;  // per cell: (u, w) where u sees w
+    const Decomposition* pending = nullptr;  // set until ensure_graph builds the base layer
+    std::vector<int> pending_portal;         // its portal_node
     std::set<int> anchors;
     struct Seen {
         Bits read, state;
@@ -449,8 +451,23 @@ struct Router {
             }
         }
         side_joins(dec);
-        base_layer(dec, portal_node);
+        // The base layer and the contraction wait for the first route, as
+        // the Python's: a plan that routes nothing (one cell, no start)
+        // never needs them. dec outlives the router (see plan in order.hpp).
+        pending = &dec;
+        pending_portal = portal_node;
+    }
+
+    // _ensure_graph: build the base layer and contract, once, before the
+    // first route.
+    void ensure_graph() {
+        if (!pending)
+            return;
+        const Decomposition& dec = *pending;
+        pending = nullptr;
+        base_layer(dec, pending_portal);
         contract();
+        pending_portal.clear();
     }
 
     bool on_boundary(const Pt& p) const {
@@ -729,6 +746,17 @@ struct Router {
                     sees.insert({u, w});
                     sees.insert({w, u});
                 }
+            // As the Python's: a blocking node lies in the circle on ab as
+            // diameter, so only the nodes in its x-range (sorted by x,
+            // bisected, padded far beyond rounding) are tested, distance
+            // first, then whether both ends see it.
+            std::vector<int> by_x = ns;
+            std::stable_sort(by_x.begin(), by_x.end(),
+                             [&](int p, int q) { return nodes[p].x < nodes[q].x; });
+            std::vector<double> xs;
+            xs.reserve(by_x.size());
+            for (int x : by_x)
+                xs.push_back(nodes[x].x);
             for (size_t i = 0; i < ns.size(); ++i)
                 for (size_t j = i + 1; j < ns.size(); ++j) {
                     int u = ns[i], w = ns[j];
@@ -740,13 +768,19 @@ struct Router {
                     const Pt& a = nodes[u];
                     const Pt& b = nodes[w];
                     double d2 = sq(a, b);
+                    double mx = 0.5 * (a.x + b.x);
+                    double r = 0.5 * std::sqrt(d2) * (1.0 + 1e-6) + 1e-9 * (1.0 + std::fabs(mx));
+                    size_t lo = std::lower_bound(xs.begin(), xs.end(), mx - r) - xs.begin();
+                    size_t hi = std::upper_bound(xs.begin(), xs.end(), mx + r) - xs.begin();
                     bool blocked = false;
-                    for (int x : ns)
-                        if (x != u && x != w && sees.count({u, x}) && sees.count({x, w}) &&
-                            sq(a, nodes[x]) + sq(b, nodes[x]) < d2) {
+                    for (size_t k = lo; k < hi; ++k) {
+                        int x = by_x[k];
+                        if (x != u && x != w && sq(a, nodes[x]) + sq(b, nodes[x]) < d2 &&
+                            sees.count({u, x}) && sees.count({x, w})) {
                             blocked = true;
                             break;
                         }
+                    }
                     if (blocked)
                         continue;
                     done.insert(key);
@@ -1111,6 +1145,7 @@ struct Router {
     }
 
     std::vector<Attachment> find_attachments(const Pt& p) {
+        ensure_graph();
         std::vector<int> targets;
         auto h = hops.find(p);
         if (h != hops.end())
@@ -1227,6 +1262,7 @@ struct Router {
     void route(const Pt& start, const std::vector<Pt>& goals, const Bits& hidden,
                std::vector<OptCost>& out_cost, std::vector<std::vector<Pt>>* out_paths,
                Bits* read = nullptr) {
+        ensure_graph();
         int n0 = (int)nodes.size();
         int n = n0 + 1 + (int)goals.size();
         // The links added for this route, in buffers kept between routes:

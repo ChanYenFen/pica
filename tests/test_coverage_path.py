@@ -1143,6 +1143,50 @@ def test_every_join_runs_round_the_ring_inside_its_two_cells(rings, angle):
     assert joined > 0
 
 
+def _round(cx, cy, r, n):
+    return [(cx + r * math.cos(-2 * math.pi * k / n), cy + r * math.sin(-2 * math.pi * k / n))
+            for k in range(n)]
+
+
+@pytest.mark.parametrize("rings,angle,spacing", [
+    ([SQUARE], 0.0, 0.05),
+    ([SQUARE, HOLE], 0.4, 0.1),
+    ([HEX, _round(2.0, 2.0, 1.0, 96)], 0.2, 0.1),
+    ([COMB], 0.3, 0.07),
+    (_band(3), 1.1, 0.1),
+], ids=["square", "donut", "hex-round", "comb", "band"])
+def test_the_gabriel_box_links_what_testing_every_node_links(rings, angle, spacing):
+    """The base layer's Gabriel test looks only at the nodes in the
+    circle's x-range (_gabriel_box). Against testing every node of the
+    cell, on cells of twenty nodes and more, the graph is the same, link
+    for link and in the same order."""
+    dec = decompose(rings, angle=angle)
+    fills = fill_cells(dec, spacing, phase=0.1)
+    boxed = _Router(dec, fills, 1e-9)
+    boxed._ensure_graph()
+    every = _Router(dec, fills, 1e-9)
+    every._gabriel_box = False
+    every._ensure_graph()
+    assert max(map(len, boxed._cell_nodes)) > 20
+    assert boxed.adj == every.adj
+
+
+def test_a_plan_that_routes_nothing_builds_no_base_layer(monkeypatch):
+    """One cell and no start: nothing is routed, so the base layer is
+    never built. Given a start, it is, before the first route."""
+    dec = decompose([SQUARE])
+    fills = fill_cells(dec, 0.2, phase=0.1)
+
+    def refuse(*args):
+        raise AssertionError("base layer built")
+    with monkeypatch.context() as m:
+        m.setattr(_Router, "_base_layer", refuse)
+        _check_plan(dec, fills, plan(dec, fills))
+        with pytest.raises(AssertionError, match="base layer built"):
+            plan(dec, fills, start=(2.0, 2.0))
+    _check_plan(dec, fills, plan(dec, fills, start=(2.0, 2.0)))
+
+
 def test_plan_from_a_given_start_travels_from_it_first():
     dec = decompose([U_SHAPE])
     fills = fill_cells(dec, 0.5, phase=0.25)
@@ -1188,6 +1232,8 @@ def test_folding_the_midline_keeps_every_cost(rings):
     fills = fill_cells(dec, 0.3, phase=0.1)
     folded = _Router(dec, fills, 1e-9)
     plain = _Router(dec, fills, 1e-9)
+    folded._ensure_graph()
+    plain._ensure_graph()
     plain.cadj = [[(v, length, pieces, ()) for v, length, pieces in a] for a in plain.adj]
     plain.folded = {}
     assert sum(map(len, folded.cadj)) < sum(map(len, plain.cadj))
@@ -1218,6 +1264,8 @@ def test_feet_left_out_of_the_search_keep_every_cost():
     fills = fill_cells(dec, 0.3, phase=0.1)
     hung = _Router(dec, fills, 1e-9)
     plain = _Router(dec, fills, 1e-9)
+    hung._ensure_graph()
+    plain._ensure_graph()
     plain.cadj = [[(v, length, pieces, ()) for v, length, pieces in a] for a in plain.adj]
     plain.folded = {}
     assert hung._hung

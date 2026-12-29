@@ -731,11 +731,39 @@ their own sections above, under *Verified*.
   to fall back got faster (along holes9 3.1 → 1.9 s, holes16 7.5 →
   4.7 s). `resample_on_lattice`, untouched, ran about 1.5× faster in the
   second run, so between the two runs differences under about 1.5× may
-  be the machine; 20–40× is not. Suspected, not measured: the layer is
-  built whole whatever the plan needs, and its in-cell links test pairs
-  of nodes. Next: profile where the time goes, then look for a pruning
-  that can be proved not to change the plan (for one, skipping the layer
-  when no travel can need it).
+  be the machine; 20–40× is not.
+
+  *Where the time goes (2026-12-29, ad hoc, native, instrumented copies,
+  load 2.5–7).* Two places. (1) Building the base layer, on dense
+  input: per cell, visibility for every pair of nodes, O(n²), then the
+  Gabriel test of every pair against every node, O(n³), which looked up
+  visibility before the cheap distance test. spacing0.125, cells of up to
+  213 nodes: build 2.33 s, 1.94 s of it Gabriel; holes0, one cell, no
+  route at all: 71 ms, all build. (2) The routes of the order search, on
+  many cells: the build is 0.16 s of 169 s at 36 holes. The search made
+  about as many routes as before (620,230 against 571,510) but each cost
+  2.4× (259 µs against 109 µs): Dijkstra 1.7× (a graph 1.2–1.6× larger)
+  and the rest 5.5×, the shortcut now run on every goal of every cost
+  query (path pieces looked up pair by pair), `visible`, and a copy of
+  the node array per route. At 9–16 holes the routes fell by 30–75%,
+  which is why those rows got faster.
+
+  *Done (2026-12-29), output unchanged:* the Gabriel test looks only at
+  the nodes in the circle's x-range, distance first
+  (`test_the_gabriel_box_links_what_testing_every_node_links`, which
+  fails with the range deliberately narrowed), and the base layer is
+  built at the first route, so a plan that routes nothing never builds
+  it (`test_a_plan_that_routes_nothing_builds_no_base_layer`). 80 random
+  plans identical to the previous commit, Python and native. Ad hoc,
+  native: holes0 75 ms → 1 ms, spacing0.125 2.9 → 0.9 s, hole_v384
+  2.5 → 1.9 s, the rest unchanged. On a drawn region of one hole and 4–6
+  cells, fill curves flattened to about 180 points each, ad hoc with
+  Rhino open: 51 curves 168 → 125 ms, 201 curves 405 → 305 ms (29 and
+  110 ms before the base layer); before this change its build was 80% of
+  the plan, visibility 60% of the build. Open: the pairwise visibility
+  in (1), now the larger part of such a plan and all of hole_v384's
+  remaining build; the per-route cost in (2), where on that region the
+  shortcut over the lines' many points costs over ten times the Dijkstra.
 
 - **Coverage path, as of 2026-11-30.**
   - *An 83-cell region takes about 29 s natively on windows-amd64, no kicks,
