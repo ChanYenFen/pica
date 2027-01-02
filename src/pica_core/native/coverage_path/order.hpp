@@ -256,11 +256,11 @@ struct Planner {
         Bits everything(router.ncells);
         for (size_t c = 0; c < router.ncells; ++c)
             everything.set((int)c);
+        // Each router says what holds for its travels (floors).
         for (int d = 0; d < 4; ++d) {
-            Pt exit_ = fills[a].walks[d].back();
-            Row4 cs = router.costs(exit_, b, everything);
+            std::array<double, 4> fl = router.floors(fills[a].walks[d].back(), b, everything);
             for (int e = 0; e < 4; ++e)
-                found[d * 4 + e] = cs[e].ok ? cs[e].c.len : dist(exit_, fills[b].walks[e].front());
+                found[d * 4 + e] = fl[e];
         }
         router.have_gaps[key] = 1;
         return found;
@@ -662,7 +662,7 @@ PlanOut plan(const Decomposition& dec, const std::vector<Fill>& fills, const Pt*
             std::vector<Pt> goal = {walk.front()};
             router.route(pos, goal, hidden, cs, &paths);
             if (!paths[0].empty()) {
-                std::vector<Pt> path = router.shortcut(paths[0], hidden);
+                const std::vector<Pt>& path = paths[0];  // already shortcut by route
                 if (!same(path.front(), path.back(), router.tol))
                     out.pieces.push_back({1, path, -1, -1, router.visible(path, hidden),
                                           router.visible_parts(path, hidden)});

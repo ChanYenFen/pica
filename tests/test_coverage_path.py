@@ -10,6 +10,7 @@ a vertex exactly on a slab boundary, a horizontal edge, a hole, a pinch.
 import itertools
 import math
 import os
+import random
 import sys
 
 import pytest
@@ -27,6 +28,7 @@ from pica_core.coverage_path import (
     ZIGZAG,
     FILL,
     TRAVEL,
+    _EdgeGrid,
     _Router,
     _backward,
     _foot_on_segment,
@@ -1075,6 +1077,158 @@ def test_plan_visible_is_what_its_travels_show():
             assert piece.visible == pytest.approx(visible_length(piece.points, dec, fills, hidden))
 
 
+# A hexagon round the square hole: its left and right sides slant, so a
+# cell's line ends sit on them half a row's run apart.
+HEX = [(1.0, 0.0), (3.0, 0.0), (4.0, 2.0), (3.0, 4.0), (1.0, 4.0), (0.0, 2.0)]
+
+
+def test_a_travel_from_cell_to_cell_takes_the_join_along_the_side():
+    """The bottom cell's top line and the left cell's bottom line end one
+    row apart on the slanted side. The travel between those ends is that
+    stretch of side, the join a zig-zag over both cells would make, and it
+    is hidden while either cell is still to be filled. Before, it crossed
+    the rows straight up onto the left cell's line and ran along it to
+    the end: 0.75 long against 0.559."""
+    dec = decompose([HEX, HOLE])
+    fills = fill_cells(dec, 0.5, phase=0.25)
+    bottom, left = _cell_at(dec, (2.0, 0.5)), _cell_at(dec, (0.5, 2.0))
+    e, g = fills[bottom].lines[-1][0], fills[left].lines[0][0]
+    assert (e, g) == ((0.625, 0.75), (0.375, 1.25))
+    router = _Router(dec, fills, 1e-9)
+    every = frozenset(range(len(dec.cells)))
+    for hidden in (every - {bottom}, frozenset([bottom]), frozenset([left])):
+        cost, path = router.route(e, [g], hidden)[0]
+        assert path == [e, g]
+        assert cost == pytest.approx((0.0, math.dist(e, g)))
+    # It goes first even when neither cell hides it.
+    cost, path = router.route(e, [g], every - {bottom, left})[0]
+    assert path == [e, g]
+    assert cost == pytest.approx((math.dist(e, g), math.dist(e, g)))
+
+
+@pytest.mark.parametrize("rings,angle", [([HEX, HOLE], 0.0), ([SQUARE, HOLE], 0.4), ([COMB], 0.3),
+                                         (_band(3), 1.1)], ids=["hex", "donut", "comb", "band"])
+def test_every_join_runs_round_the_ring_inside_its_two_cells(rings, angle):
+    """Each join goes from one line end to the next round a ring, through
+    the ring's vertices between and no other line end, inside the two
+    cells the ends belong to; route lays it as it is, hidden while either
+    cell is unfilled."""
+    dec = decompose(rings, angle=angle)
+    fills = fill_cells(dec, 0.3, phase=0.1)
+    router = _Router(dec, fills, 1e-9)
+    ends = {}
+    for c, f in enumerate(fills):
+        for line in f.lines:
+            for q in (line[0], line[-1]):
+                ends.setdefault(q, set()).add(c)
+    edges = [(r[i], r[(i + 1) % len(r)]) for r in dec.rings for i in range(len(r))]
+    vertices = {v for r in dec.rings for v in r}
+    joined = 0
+    for p, others in router.joins.items():
+        for q, (length, _, via) in others.items():
+            way = [p] + list(via) + [q]
+            cells = ends[p] | ends[q]
+            assert len(cells) == 2
+            assert all(v in vertices for v in via)
+            for a, b in zip(way, way[1:]):
+                assert any(_on_segment_pt(a, u, v) and _on_segment_pt(b, u, v) for u, v in edges)
+                assert all(not (_on_segment_pt(x, a, b) and x != a and x != b) for x in ends)
+            outlines = [dec.cells[c].outline for c in cells]
+            for a, b in zip(way, way[1:]):
+                assert _segment_inside_union(a, b, outlines, 1e-9)
+            assert length == pytest.approx(_path_length(way))
+            for hidden in [frozenset([c]) for c in cells]:
+                cost, path = router.route(p, [q], hidden)[0]
+                assert path == way
+                assert cost == pytest.approx((0.0, length))
+            joined += 1
+    assert joined > 0
+
+
+def _round(cx, cy, r, n):
+    return [(cx + r * math.cos(-2 * math.pi * k / n), cy + r * math.sin(-2 * math.pi * k / n))
+            for k in range(n)]
+
+
+@pytest.mark.parametrize("rings,angle,spacing", [
+    ([SQUARE], 0.0, 0.05),
+    ([SQUARE, HOLE], 0.4, 0.1),
+    ([HEX, _round(2.0, 2.0, 1.0, 96)], 0.2, 0.1),
+    ([COMB], 0.3, 0.07),
+    (_band(3), 1.1, 0.1),
+], ids=["square", "donut", "hex-round", "comb", "band"])
+def test_the_gabriel_box_links_what_testing_every_node_links(rings, angle, spacing):
+    """The base layer's Gabriel test looks only at the nodes in the
+    circle's x-range (_gabriel_box). Against testing every node of the
+    cell, on cells of twenty nodes and more, the graph is the same, link
+    for link and in the same order."""
+    dec = decompose(rings, angle=angle)
+    fills = fill_cells(dec, spacing, phase=0.1)
+    boxed = _Router(dec, fills, 1e-9)
+    boxed._ensure_graph()
+    every = _Router(dec, fills, 1e-9)
+    every._gabriel_box = False
+    every._ensure_graph()
+    assert max(map(len, boxed._cell_nodes)) > 20
+    assert boxed.adj == every.adj
+
+
+@pytest.mark.parametrize("rings,angle", [
+    ([SQUARE, HOLE], 0.4),
+    ([HEX, _round(2.0, 2.0, 1.0, 96)], 0.2),
+    ([COMB], 0.3),
+    (_band(3), 1.1),
+], ids=["donut", "hex-round", "comb", "band"])
+def test_the_edge_grid_finds_what_testing_every_edge_finds(rings, angle, monkeypatch):
+    """Containment, sight within a cell and the cutting of a segment into
+    pieces look only at the edges on the grid squares their box meets
+    (_EdgeGrid). Against testing every edge, on random points and
+    segments and on the outline's own vertices and edge midpoints (where
+    the touching cases are), every answer is the same. The grid is used
+    on every cell here, however few its edges."""
+    rng = random.Random(7)
+    dec = decompose(rings, angle=angle)
+    fills = fill_cells(dec, 0.3, phase=0.1)
+    router = _Router(dec, fills, 1e-9)
+    xs = [v[0] for r in dec.rings for v in r]
+    ys = [v[1] for r in dec.rings for v in r]
+    on_outline = [v for r in dec.rings for v in r]
+    on_outline += [((r[i][0] + r[i - 1][0]) / 2, (r[i][1] + r[i - 1][1]) / 2)
+                   for r in dec.rings for i in range(len(r))]
+    points = on_outline + [(rng.uniform(min(xs), max(xs)), rng.uniform(min(ys), max(ys)))
+                           for _ in range(300)]
+    segments = [(rng.choice(points), rng.choice(points)) for _ in range(1500)]
+    segments += [(r[i - 1], r[i]) for r in dec.rings for i in range(len(r))]
+
+    def answers():
+        cells = range(len(dec.cells))
+        return ([[router._contains(c, p) for c in cells] for p in points],
+                [router._cut_spans(a, b) for a, b in segments],
+                [[router._sees_in(c, a, b) for c in cells] for a, b in segments])
+    monkeypatch.setattr(_EdgeGrid, "linear_below", 0)
+    gridded = answers()
+    monkeypatch.setattr(_EdgeGrid, "linear_below", math.inf)
+    every = answers()
+    assert gridded == every
+    assert any(spans for spans in every[1])
+
+
+def test_a_plan_that_routes_nothing_builds_no_base_layer(monkeypatch):
+    """One cell and no start: nothing is routed, so the base layer is
+    never built. Given a start, it is, before the first route."""
+    dec = decompose([SQUARE])
+    fills = fill_cells(dec, 0.2, phase=0.1)
+
+    def refuse(*args):
+        raise AssertionError("base layer built")
+    with monkeypatch.context() as m:
+        m.setattr(_Router, "_base_layer", refuse)
+        _check_plan(dec, fills, plan(dec, fills))
+        with pytest.raises(AssertionError, match="base layer built"):
+            plan(dec, fills, start=(2.0, 2.0))
+    _check_plan(dec, fills, plan(dec, fills, start=(2.0, 2.0)))
+
+
 def test_plan_from_a_given_start_travels_from_it_first():
     dec = decompose([U_SHAPE])
     fills = fill_cells(dec, 0.5, phase=0.25)
@@ -1120,6 +1274,8 @@ def test_folding_the_midline_keeps_every_cost(rings):
     fills = fill_cells(dec, 0.3, phase=0.1)
     folded = _Router(dec, fills, 1e-9)
     plain = _Router(dec, fills, 1e-9)
+    folded._ensure_graph()
+    plain._ensure_graph()
     plain.cadj = [[(v, length, pieces, ()) for v, length, pieces in a] for a in plain.adj]
     plain.folded = {}
     assert sum(map(len, folded.cadj)) < sum(map(len, plain.cadj))
@@ -1150,6 +1306,8 @@ def test_feet_left_out_of_the_search_keep_every_cost():
     fills = fill_cells(dec, 0.3, phase=0.1)
     hung = _Router(dec, fills, 1e-9)
     plain = _Router(dec, fills, 1e-9)
+    hung._ensure_graph()
+    plain._ensure_graph()
     plain.cadj = [[(v, length, pieces, ()) for v, length, pieces in a] for a in plain.adj]
     plain.folded = {}
     assert hung._hung

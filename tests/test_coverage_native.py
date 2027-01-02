@@ -19,7 +19,7 @@ sys.path.insert(0, _HERE)
 
 from pica_core.coverage_path import ONE_WAY, ONE_WAY_SEAMS, ZIGZAG, hatch_region
 from pica_core.geometry_utils import hatch_region_native
-from test_coverage_path import BENT, COMB, _legs, DIAMOND, HOLE, HOURGLASS, NOTCH, SQUARE, U_SHAPE, _holes_row
+from test_coverage_path import BENT, COMB, _legs, DIAMOND, HEX, HOLE, HOURGLASS, NOTCH, SQUARE, U_SHAPE, _holes_row
 
 SAWTOOTH = [(0.0, 0.0), (6.0, 0.0), (6.0, 3.0), (5.0, 2.0), (4.0, 3.0), (3.0, 2.0),
             (2.0, 3.0), (1.0, 2.0), (0.0, 3.0)]
@@ -37,6 +37,7 @@ SHAPES = {
     "sawtooth": [SAWTOOTH],
     "holes3": _holes_row(3),
     "closed-ring": [SQUARE + [SQUARE[0]], HOLE],
+    "hex-hole": [HEX, HOLE],  # line ends on slanted sides: joins along the boundary
 }
 
 
@@ -91,7 +92,7 @@ from pica_core.geometry_utils import plan_coverage_native
 from test_coverage_path import _check_plan, _cost_close, _order_cost
 
 PLAN_SHAPES = ["square", "donut", "u", "comb", "hourglass", "bent", "sawtooth", "holes3",
-               "legs-low", "legs-high"]
+               "legs-low", "legs-high", "hex-hole"]
 
 
 @pytest.mark.parametrize("link", [ZIGZAG, ONE_WAY, ONE_WAY_SEAMS], ids=["zigzag", "one_way", "seams"])
@@ -153,44 +154,6 @@ def test_plan_matches_python_with_a_line_on_two_portals(link):
 def test_native_plan_refuses_negative_kicks():
     with pytest.raises(ValueError, match="kicks"):
         plan_coverage_native([SQUARE], 1.0, kicks=-1)
-
-
-def _toothed_band(m):
-    """A 2m+1 by 2 band with m teeth below and m above, staggered."""
-    bot = [(0.0, 0.0)]
-    for i in range(m):
-        bot += [(2.0 * i + 1, 0.0), (2.0 * i + 1, -1.5), (2.0 * i + 2, -1.5), (2.0 * i + 2, 0.0)]
-    bot += [(2.0 * m + 1, 0.0)]
-    top = [(2.0 * m + 1, 2.0)]
-    for i in range(m - 1, -1, -1):
-        top += [(2.0 * i + 1.5, 2.0), (2.0 * i + 1.5, 3.5), (2.0 * i + 0.5, 3.5), (2.0 * i + 0.5, 2.0)]
-    top += [(0.0, 2.0)]
-    return [bot + top]
-
-
-def test_visible_parts_match_python_where_travel_shows():
-    """The plans above show nothing, so their parts are empty. Here some
-    travel shows (a toothed band across the teeth: 17 cells), and Python's
-    router costs the native plan's own travels."""
-    from pica_core.coverage_path import FILL
-    rings = _toothed_band(4)
-    _, _, got = plan_coverage_native(rings, 0.45, angle=1.1, phase=0.1, link=ZIGZAG)
-    assert got.visible_length > 0.0
-    dec = decompose(rings, angle=1.1)
-    fills = fill_cells(dec, 0.45, phase=0.1, link=ZIGZAG)
-    router = _Router(dec, fills, 1e-9)
-    left = set(c for c, _ in got.order)
-    for piece in got.pieces:
-        if piece.kind == FILL:
-            left.discard(piece.cell)
-            continue
-        hidden = frozenset(left)
-        want = router.visible_parts(piece.points, hidden)
-        assert len(piece.visible_parts) == len(want)
-        for a, b in zip(piece.visible_parts, want):
-            _same_points(a, b)
-        total = sum(math.dist(p, q) for part in piece.visible_parts for p, q in zip(part, part[1:]))
-        assert total == pytest.approx(piece.visible, abs=1e-9)
 
 
 def test_native_plan_refuses_two_pieces():

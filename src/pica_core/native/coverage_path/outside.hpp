@@ -32,17 +32,6 @@ const double PI = 3.141592653589793;
 const double ARC_STEP = PI / 8;
 const double LEAD_STEP = PI / 36;
 
-double polygon_area(const std::vector<Pt>& ring) {
-    size_t n = ring.size();
-    double s = 0.0;
-    for (size_t i = 0; i < n; ++i) {
-        const Pt& a = ring[i];
-        const Pt& b = ring[(i + 1) % n];
-        s += a.x * b.y - b.x * a.y;
-    }
-    return 0.5 * s;
-}
-
 double point_segment_distance(const Pt& p, const Pt& a, const Pt& b) {
     double dx = b.x - a.x, dy = b.y - a.y;
     double L2 = dx * dx + dy * dy;
@@ -581,6 +570,18 @@ struct OutsideRouter {
         Row4 out;
         for (int d = 0; d < 4; ++d)
             out[d] = cost(start, fills[cell].walks[d].front());
+        return out;
+    }
+
+    // floors, for Planner: the shortest travel to each entry when every cell
+    // is still to come; every travel runs on the same table, so its length
+    // is at least that. Where the table does not join them, the straight
+    // distance.
+    std::array<double, 4> floors(const Pt& start, int cell, const Bits& everything) {
+        Row4 cs = costs(start, cell, everything);
+        std::array<double, 4> out;
+        for (int e = 0; e < 4; ++e)
+            out[e] = cs[e].ok ? cs[e].c.len : dist(start, fills[cell].walks[e].front());
         return out;
     }
 

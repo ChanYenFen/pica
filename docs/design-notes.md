@@ -706,6 +706,87 @@ their own sections above, under *Verified*.
   row because the bridge used to be under 0.1%; that reason expired with the
   pair loop. Add the row before optimising either side.
 
+- **Coverage path: the base layer and the joins, ported to C++
+  (2026-12-26).** `router.hpp` follows the Python step for step, node
+  and link order included, so plans are identical: the native-vs-Python
+  tests pass, and on 80 random plans (40 inputs, along and grid) every
+  order, piece and length matched to the bit (ad hoc). No export changed,
+  so the ABI stays at 10; the DLL is the CI build of the port, and the
+  36-hole `plan_coverage_along` row is back in `cases.py`. Ad hoc,
+  darwin-x86_64, a busy machine: 21 curves of 400 points on a plate with
+  4 holes 0.19 s native (3.9 s Python), 9 holes 0.67 s (63 s), 36 holes
+  80 s native, travel 809, nothing shown; before the layer, 9 holes ran
+  over 50 minutes in the fallback and 36 never finished. Python on the
+  40 inputs: along 64 s against 3.9 s native, grid 58 s against 3.4 s.
+
+- **Coverage path: the base layer made easy plans slower (2026-12-28).**
+  `baseline-darwin-x86_64-20261228-coverage-heavy` against
+  `…-20261223-coverage-heavy`, same Mac: travel fell in every
+  `plan_coverage` and `plan_coverage_along` row that has any, mostly by
+  30–50%, visible went to 0 everywhere, and the 36-hole along row now
+  finishes (77 s, 96 cells). But time grew most where the plan is
+  easiest or the input densest: `plan_coverage` holes0, one cell and no
+  travel, 1.5 ms → 60 ms; spacing0.125 (1801 lines) 86 ms → 2.1 s;
+  hole_v384 90 ms → 1.8 s; holes36 65 s → 154 s. Only the rows that used
+  to fall back got faster (along holes9 3.1 → 1.9 s, holes16 7.5 →
+  4.7 s). `resample_on_lattice`, untouched, ran about 1.5× faster in the
+  second run, so between the two runs differences under about 1.5× may
+  be the machine; 20–40× is not.
+
+  *Where the time goes (2026-12-29, ad hoc, native, instrumented copies,
+  load 2.5–7).* Two places. (1) Building the base layer, on dense
+  input: per cell, visibility for every pair of nodes, O(n²), then the
+  Gabriel test of every pair against every node, O(n³), which looked up
+  visibility before the cheap distance test. spacing0.125, cells of up to
+  213 nodes: build 2.33 s, 1.94 s of it Gabriel; holes0, one cell, no
+  route at all: 71 ms, all build. (2) The routes of the order search, on
+  many cells: the build is 0.16 s of 169 s at 36 holes. The search made
+  about as many routes as before (620,230 against 571,510) but each cost
+  2.4× (259 µs against 109 µs): Dijkstra 1.7× (a graph 1.2–1.6× larger)
+  and the rest 5.5×, the shortcut now run on every goal of every cost
+  query (path pieces looked up pair by pair), `visible`, and a copy of
+  the node array per route. At 9–16 holes the routes fell by 30–75%,
+  which is why those rows got faster.
+
+  *Done (2026-12-29), output unchanged:* the Gabriel test looks only at
+  the nodes in the circle's x-range, distance first
+  (`test_the_gabriel_box_links_what_testing_every_node_links`, which
+  fails with the range deliberately narrowed), and the base layer is
+  built at the first route, so a plan that routes nothing never builds
+  it (`test_a_plan_that_routes_nothing_builds_no_base_layer`). 80 random
+  plans identical to the previous commit, Python and native. Ad hoc,
+  native: holes0 75 ms → 1 ms, spacing0.125 2.9 → 0.9 s, hole_v384
+  2.5 → 1.9 s, the rest unchanged. On a drawn region of one hole and 4–6
+  cells, fill curves flattened to about 180 points each, ad hoc with
+  Rhino open: 51 curves 168 → 125 ms, 201 curves 405 → 305 ms (29 and
+  110 ms before the base layer); before this change its build was 80% of
+  the plan, visibility 60% of the build.
+
+  *Visibility, next (2026-12-29), output unchanged.* Of the pairwise
+  visibility, `off_boundary` was 85% (`cut_spans` behind nearly every
+  call, the memo rarely hit) and `sees_in` 15%; a third of all samples
+  were malloc and free. Every edge test (`_contains`, `_sees_in`,
+  `_cut_spans`) now meets only the edges on the squares of a per-cell
+  grid that its box meets (`_EdgeGrid`; an edge whose box meets the
+  query's shares a point with it, and that point's square is among both,
+  since the square never decreases with x or y), each once, in no order:
+  each test's answer does not depend on the order (`_cut_params` sorts).
+  `test_the_edge_grid_finds_what_testing_every_edge_finds` checks every
+  answer against testing every edge, and fails with the query a column
+  short. Python scans cells under 64 edges plainly (faster there); C++
+  always uses the grid, so every native test runs it. C++ also no longer
+  builds cell sets that `off_boundary` never reads, and keeps the edge
+  buffer between calls. 80 random plans identical, Python and native.
+  Ad hoc, native, load about 4: the drawn region above 51 curves
+  119–124 → 73–80 ms, 201 curves 277–301 → 208–215 ms (of which
+  decompose and fill about 85 ms); hole_v384 1.66 → 1.12 s, spacing0.125
+  0.83 → 0.64 s, holes4 168 → 149 ms. In Grasshopper, the C# Plan
+  Coverage Along on that region, ad hoc: 51 curves 88–90 → 54 ms, 201
+  curves 260 → 138 ms. Open: the per-route cost in (2),
+  where on that region the shortcut over the lines' many points costs
+  over ten times the Dijkstra; and on dense input `decompose_along`
+  itself, 40% of the 201-curve call.
+
 - **Coverage path, as of 2026-11-30.**
   - *An 83-cell region takes about 29 s natively on windows-amd64, no kicks,
     down from 56 s (2026-11-25, ad hoc, three runs each, medians; this
@@ -1082,6 +1163,69 @@ cannot cross between them. For that case `travel` falls back to the same
 cost over the cells' corners, which passes through the point contact; it
 hugs the boundary, which is why it is the fallback and not the rule. Only
 start and goal in separate pieces of the region raise.
+
+*A geometric base layer under the midline (2026-12-25; in C++ 2026-12-26).*
+The midline left cells cut off, and then every travel to them took the
+corner fallback: a link into a cell is straight, so a cell whose one row
+arches over a hole could take none, and a cell with no rows had no nodes
+at all. Along given fill lines both are common; a 36-hole plate along
+curves never finished (it is left out of `cases.py` for that reason).
+Patching only the links that fail was tried and dropped: Fen does not
+want the algorithm to grow special cases. Instead `_base_layer` adds the
+geometry under the fill's graph, in every cell, rows or not:
+
+- every portal's midpoint, joined to the fill lines as a walk end is:
+  along the line it lies on to that line's midpoint, and straight across
+  the rows to the nearest line on each side, then along that line;
+- for each corner where a cell's outline turns in on the region boundary,
+  a node halfway along the bisector to the first wall (a travel may not
+  touch the corner itself);
+- in each cell, its nodes linked wherever the straight segment stays in
+  the region with no piece on the boundary, thinned by a Gabriel rule
+  under visibility: a pair is dropped when a third node both see lies in
+  the circle on it as diameter, so the way round is at most √2 as long.
+
+Walk ends attach to the base nodes of their cells by the same rule, and
+along their own line to its midpoint. Start and goal are now also joined
+straight when that segment stays off the boundary (the earlier "no direct
+end-to-end link" above). A vertex of a fill line is no node: a first
+version used them, and on lines flattened to 640 points the graph took
+353 s to build (ad hoc); Fen's first Grasshopper try, 21 fill curves,
+took 30 s. When a portal lies on the one row of a cell of no area (a row
+running from a hole to the outer boundary), the portal's midpoint is the
+row's: the two nodes are linked where they meet, or the cells on either
+side are cut off. `test_every_walk_end_reaches_every_entry_without_the_fallback`
+fails on all four of its shapes without the layer.
+
+*Travel costs after the shortcut.* With the base layer, grid plans got
+4% longer (ad hoc, 40 random inputs): the search optimised the route
+before the shortcut, and the midline's routes happened to straighten
+well. `route()` now returns the shortcut path and its own cost, so an
+order search compares what will be laid; callers no longer shortcut
+again. The graph's cost is then no floor for `_gaps`, so `_Router.floors`
+is the straight distance; `_OutsideRouter` keeps its old floor and
+`plan_outside` is unchanged.
+
+*Joins along the boundary (2026-12-25, Fen's rule).* Going round a ring,
+the ends of the fill lines on it come one after another. Where two
+neighbours belong to different cells and the boundary between them lies
+in those two cells alone, that stretch is the join a zig-zag over both
+cells would make from one line to the next, and the fill itself makes
+such joins along the boundary. So it counts as the fill's own step, as a
+hop does: hidden while either cell is still to be filled. Before, such a
+stretch counted as shown over the cell just filled, and a travel between
+the two ends took a hidden detour: across the rows onto the other line
+and along it to its end (10.4 against 7.7 on Fen's test shape, ad hoc).
+Fen's rule is that the join goes first: `route()` lays it as it is when
+start and goal are such a pair, without searching, even where a hidden
+way is a little shorter. On 40 random inputs (ad hoc): along travel
+2509 → 2103, grid 3110 → 2211, visible not up, 0 fallbacks, and both
+faster (108 → 65 s, 115 → 59 s). Seven plans got longer; they come out
+the same with the join as one more candidate instead of first, so it is
+the local search landing elsewhere, not the rule. A join is used only
+between that exact pair of ends, not inside a longer route.
+`test_a_travel_from_cell_to_cell_takes_the_join_along_the_side` fails
+without joins.
 
 The travel also has to cross the cell it leaves: the last fill line stops
 inside it, below its top row. `travel` takes the unfilled set from its

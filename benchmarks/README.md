@@ -62,6 +62,18 @@ on/off). Deleting fixtures shrinks the run. `--heavy` adds `sort_points` 2-opt
 at n = 16k/32k/64k and `sort_curves` at 16k, which together run into several
 minutes.
 
+The coverage groups — `hatch_region`, `plan_coverage`, `plan_coverage_outside`,
+`hatch_along`, `plan_coverage_along`, `plan_coverage_outside_along` and
+`resample_on_lattice` — all run on one plate with a grid of round holes (see
+`make_plate()` in `python/cases.py`). Their main axis is the hole count. The
+column to read is `cells`, which the hole count sets and the plans' cost
+follows. `--heavy` adds `plan_coverage` at 16 and 36 holes (49 and 109
+cells), and `plan_coverage_along` at 16 and 36 holes (49 and 96 cells). The
+36-hole `plan_coverage_along` row was left out of the 2026-12-23 run, before the
+travel graph's base layer; it is back from 2026-12-28. With `--heavy` the seven
+groups take about 5 minutes on the Mac, most of it the two 36-hole rows (154 s
+and 77 s in `baseline-darwin-x86_64-20261228-coverage-heavy`).
+
 ## Running the native harness
 
 Covers `build_turn_waypoints` and `redistribute_arc_lengths` only -- the two whose

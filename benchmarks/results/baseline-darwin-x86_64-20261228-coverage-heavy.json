@@ -1,0 +1,1912 @@
+{
+  "env": {
+    "timestamp": "2026-12-28T23:08:39",
+    "system": "Darwin",
+    "release": "22.5.0",
+    "machine": "x86_64",
+    "processor": "i386",
+    "toolchain_expected": "clang++",
+    "python": "3.11.9",
+    "binary": {
+      "name": "pica_core.dylib",
+      "present": true,
+      "size_bytes": 1112652,
+      "sha256_prefix": "6b6dc3eeec970ebd",
+      "mtime": "2026-12-28T21:35:52"
+    }
+  },
+  "heavy": true,
+  "records": [
+    {
+      "group": "hatch_region",
+      "name": "holes0",
+      "axis": {
+        "holes": 0,
+        "spacing": 1.0,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 1,
+        "lines": 125
+      },
+      "best_seconds": 0.0003462220774963498,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "holes1",
+      "axis": {
+        "holes": 1,
+        "spacing": 1.0,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 4,
+        "lines": 175
+      },
+      "best_seconds": 0.0006247839191928506,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "holes4",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 225
+      },
+      "best_seconds": 0.0014959140680730343,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "holes9",
+      "axis": {
+        "holes": 9,
+        "spacing": 1.0,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 28,
+        "lines": 278
+      },
+      "best_seconds": 0.0021019449923187494,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "holes16",
+      "axis": {
+        "holes": 16,
+        "spacing": 1.0,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 49,
+        "lines": 326
+      },
+      "best_seconds": 0.003336411085911095,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "holes36",
+      "axis": {
+        "holes": 36,
+        "spacing": 1.0,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 109,
+        "lines": 417
+      },
+      "best_seconds": 0.007243362022563815,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "spacing4",
+      "axis": {
+        "holes": 4,
+        "spacing": 4.0,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 56
+      },
+      "best_seconds": 0.0006296379724517465,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "spacing2",
+      "axis": {
+        "holes": 4,
+        "spacing": 2.0,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 113
+      },
+      "best_seconds": 0.0007641370175406337,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "spacing0.5",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.5,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 451
+      },
+      "best_seconds": 0.0017127760220319033,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "spacing0.25",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.25,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 901
+      },
+      "best_seconds": 0.002842526067979634,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "spacing0.125",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.125,
+        "hole_v": 24
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 1801
+      },
+      "best_seconds": 0.004928883048705757,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "hole_v8",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 8
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 220
+      },
+      "best_seconds": 0.0008921260014176369,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "hole_v96",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 96
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 225
+      },
+      "best_seconds": 0.002408421947620809,
+      "reps": 5
+    },
+    {
+      "group": "hatch_region",
+      "name": "hole_v384",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 384
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 225
+      },
+      "best_seconds": 0.00838841893710196,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage",
+      "name": "holes0",
+      "axis": {
+        "holes": 0,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 1,
+        "pieces": 1,
+        "fill": 10196.1,
+        "travel": 0,
+        "visible": 0
+      },
+      "best_seconds": 0.05952989193610847,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage",
+      "name": "holes1",
+      "axis": {
+        "holes": 1,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 4,
+        "pieces": 7,
+        "fill": 8330.3,
+        "travel": 57.9,
+        "visible": 0.0
+      },
+      "best_seconds": 0.027770787011832,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage",
+      "name": "holes4",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 8374.6,
+        "travel": 117.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.146072112955153,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage",
+      "name": "holes9",
+      "axis": {
+        "holes": 9,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 28,
+        "pieces": 55,
+        "fill": 8430.4,
+        "travel": 369.3,
+        "visible": 0.0
+      },
+      "best_seconds": 1.352534314035438,
+      "reps": 2
+    },
+    {
+      "group": "plan_coverage",
+      "name": "holes16",
+      "axis": {
+        "holes": 16,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 49,
+        "pieces": 97,
+        "fill": 8465.5,
+        "travel": 430.7,
+        "visible": 0.0
+      },
+      "best_seconds": 4.4202627990162,
+      "reps": 1
+    },
+    {
+      "group": "plan_coverage",
+      "name": "holes36",
+      "axis": {
+        "holes": 36,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 109,
+        "pieces": 217,
+        "fill": 8476.9,
+        "travel": 896.4,
+        "visible": 0.0
+      },
+      "best_seconds": 153.53609857696574,
+      "reps": 1
+    },
+    {
+      "group": "plan_coverage",
+      "name": "spacing4",
+      "axis": {
+        "holes": 4,
+        "spacing": 4.0,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 2270.9,
+        "travel": 189.4,
+        "visible": 0.0
+      },
+      "best_seconds": 0.052519071963615716,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage",
+      "name": "spacing2",
+      "axis": {
+        "holes": 4,
+        "spacing": 2.0,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 4326.0,
+        "travel": 141.3,
+        "visible": 0.0
+      },
+      "best_seconds": 0.10309958306606859,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage",
+      "name": "spacing0.5",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.5,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 16458.5,
+        "travel": 154.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.12595081003382802,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage",
+      "name": "spacing0.25",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.25,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 32587.3,
+        "travel": 112.3,
+        "visible": 0.0
+      },
+      "best_seconds": 0.5901726479642093,
+      "reps": 4
+    },
+    {
+      "group": "plan_coverage",
+      "name": "spacing0.125",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.125,
+        "hole_v": 24,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 64822.5,
+        "travel": 140.7,
+        "visible": 0.0
+      },
+      "best_seconds": 2.1291831509443,
+      "reps": 1
+    },
+    {
+      "group": "plan_coverage",
+      "name": "hole_v8",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 8,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 8557.6,
+        "travel": 103.7,
+        "visible": 0.0
+      },
+      "best_seconds": 0.13429630105383694,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage",
+      "name": "hole_v96",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 96,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 8353.1,
+        "travel": 197.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.274164046975784,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage",
+      "name": "hole_v384",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 384,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 8347.5,
+        "travel": 151.5,
+        "visible": 0.0
+      },
+      "best_seconds": 1.7722447830019519,
+      "reps": 2
+    },
+    {
+      "group": "plan_coverage",
+      "name": "kicks1",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "kicks": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 8374.6,
+        "travel": 117.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.16421154199633747,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage",
+      "name": "kicks4",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "kicks": 4
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 8374.6,
+        "travel": 117.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.2587583661079407,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "holes0",
+      "axis": {
+        "holes": 0,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 1,
+        "pieces": 2,
+        "fill": 10196.1,
+        "travel": 103.4,
+        "visible": 0.0
+      },
+      "best_seconds": 0.0004621919943019748,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "holes1",
+      "axis": {
+        "holes": 1,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 4,
+        "pieces": 8,
+        "fill": 8334.5,
+        "travel": 62.8,
+        "visible": 0.0
+      },
+      "best_seconds": 0.0012968629598617554,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "holes4",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 8372.8,
+        "travel": 185.5,
+        "visible": 0.0
+      },
+      "best_seconds": 0.00796544796321541,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "holes9",
+      "axis": {
+        "holes": 9,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 28,
+        "pieces": 56,
+        "fill": 8428.6,
+        "travel": 277.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.04876976599916816,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "holes16",
+      "axis": {
+        "holes": 16,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 49,
+        "pieces": 98,
+        "fill": 8463.6,
+        "travel": 492.4,
+        "visible": 0.0
+      },
+      "best_seconds": 0.13827032502740622,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "holes36",
+      "axis": {
+        "holes": 36,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 109,
+        "pieces": 218,
+        "fill": 8496.2,
+        "travel": 665.9,
+        "visible": 0.0
+      },
+      "best_seconds": 1.1197436529910192,
+      "reps": 2
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "spacing4",
+      "axis": {
+        "holes": 4,
+        "spacing": 4.0,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 28,
+        "fill": 2257.1,
+        "travel": 208.3,
+        "visible": 0.0
+      },
+      "best_seconds": 0.006973103038035333,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "spacing2",
+      "axis": {
+        "holes": 4,
+        "spacing": 2.0,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 4322.8,
+        "travel": 164.3,
+        "visible": 0.0
+      },
+      "best_seconds": 0.006001042085699737,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "spacing0.5",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.5,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 28,
+        "fill": 16459.7,
+        "travel": 171.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.01044089300557971,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "spacing0.25",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.25,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 32590.2,
+        "travel": 198.4,
+        "visible": 0.0
+      },
+      "best_seconds": 0.01002409600187093,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "spacing0.125",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.125,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 28,
+        "fill": 64823.1,
+        "travel": 168.8,
+        "visible": 0.0
+      },
+      "best_seconds": 0.014388027018867433,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "hole_v8",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 8,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 8557.7,
+        "travel": 152.3,
+        "visible": 0.0
+      },
+      "best_seconds": 0.007565643056295812,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "hole_v96",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 96,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 8352.0,
+        "travel": 187.1,
+        "visible": 0.0
+      },
+      "best_seconds": 0.015931044006720185,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "hole_v384",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 384,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 8350.6,
+        "travel": 187.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.049861741019412875,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "clearance0.5",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 0.5,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 8374.7,
+        "travel": 175.9,
+        "visible": 0.0
+      },
+      "best_seconds": 0.006299036904238164,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "clearance2",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 2.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 8372.8,
+        "travel": 216.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.007818787009455264,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "clearance4",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 4.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 8372.8,
+        "travel": 277.8,
+        "visible": 0.0
+      },
+      "best_seconds": 0.008023624075576663,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "kicks1",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 1
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 8372.8,
+        "travel": 185.5,
+        "visible": 0.0
+      },
+      "best_seconds": 0.01178615097887814,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside",
+      "name": "kicks4",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "hole_v": 24,
+        "clearance": 1.0,
+        "kicks": 4
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 8372.8,
+        "travel": 185.5,
+        "visible": 0.0
+      },
+      "best_seconds": 0.01914147799834609,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "holes0",
+      "axis": {
+        "holes": 0,
+        "fill_curves": 100,
+        "curve_pts": 41
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 1,
+        "lines": 100
+      },
+      "best_seconds": 0.015290523995645344,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "holes1",
+      "axis": {
+        "holes": 1,
+        "fill_curves": 100,
+        "curve_pts": 41
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 4,
+        "lines": 154
+      },
+      "best_seconds": 0.01360114908311516,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "holes4",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 41
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 12,
+        "lines": 209
+      },
+      "best_seconds": 0.014817331917583942,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "holes9",
+      "axis": {
+        "holes": 9,
+        "fill_curves": 100,
+        "curve_pts": 41
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 28,
+        "lines": 263
+      },
+      "best_seconds": 0.016996952006593347,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "holes16",
+      "axis": {
+        "holes": 16,
+        "fill_curves": 100,
+        "curve_pts": 41
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 49,
+        "lines": 315
+      },
+      "best_seconds": 0.019616778008639812,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "holes36",
+      "axis": {
+        "holes": 36,
+        "fill_curves": 100,
+        "curve_pts": 41
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 96,
+        "lines": 422
+      },
+      "best_seconds": 0.024452850921079516,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "curves25",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 25,
+        "curve_pts": 41
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 11,
+        "lines": 53
+      },
+      "best_seconds": 0.003980924957431853,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "curves50",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 50,
+        "curve_pts": 41
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 11,
+        "lines": 104
+      },
+      "best_seconds": 0.007447220967151225,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "curves200",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 200,
+        "curve_pts": 41
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 415
+      },
+      "best_seconds": 0.03517639695201069,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "curves400",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 400,
+        "curve_pts": 41
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 831
+      },
+      "best_seconds": 0.09141277300659567,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "pts10",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 11
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "lines": 207
+      },
+      "best_seconds": 0.00710819405503571,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "pts160",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 161
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 12,
+        "lines": 209
+      },
+      "best_seconds": 0.045681016985327005,
+      "reps": 5
+    },
+    {
+      "group": "hatch_along",
+      "name": "pts640",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 641
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 12,
+        "lines": 209
+      },
+      "best_seconds": 0.18783157505095005,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "holes0",
+      "axis": {
+        "holes": 0,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 1,
+        "pieces": 1,
+        "fill": 10211.1,
+        "travel": 0,
+        "visible": 0
+      },
+      "best_seconds": 0.04921203397680074,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "holes1",
+      "axis": {
+        "holes": 1,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 4,
+        "pieces": 7,
+        "fill": 8171.6,
+        "travel": 21.8,
+        "visible": 0.0
+      },
+      "best_seconds": 0.04398059006780386,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "holes4",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 12,
+        "pieces": 23,
+        "fill": 8234.4,
+        "travel": 194.8,
+        "visible": 0.0
+      },
+      "best_seconds": 0.14903375098947436,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "holes9",
+      "axis": {
+        "holes": 9,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 28,
+        "pieces": 55,
+        "fill": 8274.6,
+        "travel": 201.2,
+        "visible": 0.0
+      },
+      "best_seconds": 1.8853996429825202,
+      "reps": 2
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "holes16",
+      "axis": {
+        "holes": 16,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 49,
+        "pieces": 97,
+        "fill": 8307.9,
+        "travel": 405.0,
+        "visible": 0.0
+      },
+      "best_seconds": 4.690842094016261,
+      "reps": 1
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "holes36",
+      "axis": {
+        "holes": 36,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 96,
+        "pieces": 187,
+        "fill": 8393.1,
+        "travel": 677.4,
+        "visible": 0.0
+      },
+      "best_seconds": 76.55274463095702,
+      "reps": 1
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "curves25",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 25,
+        "curve_pts": 41,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 11,
+        "pieces": 21,
+        "fill": 2159.6,
+        "travel": 161.0,
+        "visible": 0.0
+      },
+      "best_seconds": 0.07809068309143186,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "curves50",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 50,
+        "curve_pts": 41,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 11,
+        "pieces": 21,
+        "fill": 4190.0,
+        "travel": 146.9,
+        "visible": 0.0
+      },
+      "best_seconds": 0.10038131789769977,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "curves200",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 200,
+        "curve_pts": 41,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 16266.8,
+        "travel": 140.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.21725935291033238,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "curves400",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 400,
+        "curve_pts": 41,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 32337.7,
+        "travel": 150.4,
+        "visible": 0.0
+      },
+      "best_seconds": 0.8450849229702726,
+      "reps": 3
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "pts10",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 11,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 25,
+        "fill": 8209.3,
+        "travel": 198.1,
+        "visible": 0.0
+      },
+      "best_seconds": 0.0795361140044406,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "pts160",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 161,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 12,
+        "pieces": 23,
+        "fill": 8232.3,
+        "travel": 148.6,
+        "visible": 0.0
+      },
+      "best_seconds": 0.21506620000582188,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_along",
+      "name": "pts640",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 641,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 12,
+        "pieces": 23,
+        "fill": 8232.2,
+        "travel": 148.6,
+        "visible": 0.0
+      },
+      "best_seconds": 0.575877579045482,
+      "reps": 4
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "holes0",
+      "axis": {
+        "holes": 0,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 1,
+        "pieces": 2,
+        "fill": 10211.1,
+        "travel": 10.6,
+        "visible": 0.0
+      },
+      "best_seconds": 0.01689020695630461,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "holes1",
+      "axis": {
+        "holes": 1,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 4,
+        "pieces": 8,
+        "fill": 8171.6,
+        "travel": 38.1,
+        "visible": 0.0
+      },
+      "best_seconds": 0.016726561007089913,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "holes4",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 12,
+        "pieces": 24,
+        "fill": 8236.0,
+        "travel": 145.3,
+        "visible": 0.0
+      },
+      "best_seconds": 0.025989438989199698,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "holes9",
+      "axis": {
+        "holes": 9,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 28,
+        "pieces": 60,
+        "fill": 8270.4,
+        "travel": 231.5,
+        "visible": 0.0
+      },
+      "best_seconds": 0.07553484896197915,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "holes16",
+      "axis": {
+        "holes": 16,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 49,
+        "pieces": 98,
+        "fill": 8312.8,
+        "travel": 249.6,
+        "visible": 0.0
+      },
+      "best_seconds": 0.237385299988091,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "holes36",
+      "axis": {
+        "holes": 36,
+        "fill_curves": 100,
+        "curve_pts": 41,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 96,
+        "pieces": 188,
+        "fill": 8382.2,
+        "travel": 596.3,
+        "visible": 0.0
+      },
+      "best_seconds": 0.48094352800399065,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "curves25",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 25,
+        "curve_pts": 41,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 11,
+        "pieces": 22,
+        "fill": 2163.4,
+        "travel": 103.6,
+        "visible": 0.0
+      },
+      "best_seconds": 0.0076821629190817475,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "curves50",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 50,
+        "curve_pts": 41,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 11,
+        "pieces": 22,
+        "fill": 4193.3,
+        "travel": 144.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.012220169068314135,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "curves200",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 200,
+        "curve_pts": 41,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 16269.8,
+        "travel": 84.7,
+        "visible": 0.0
+      },
+      "best_seconds": 0.04348965093959123,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "curves400",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 400,
+        "curve_pts": 41,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 32336.6,
+        "travel": 91.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.1046119260136038,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "pts10",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 11,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 13,
+        "pieces": 26,
+        "fill": 8212.9,
+        "travel": 155.2,
+        "visible": 0.0
+      },
+      "best_seconds": 0.014642748981714249,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "pts160",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 161,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 12,
+        "pieces": 24,
+        "fill": 8235.4,
+        "travel": 145.7,
+        "visible": 0.0
+      },
+      "best_seconds": 0.05983231507707387,
+      "reps": 5
+    },
+    {
+      "group": "plan_coverage_outside_along",
+      "name": "pts640",
+      "axis": {
+        "holes": 4,
+        "fill_curves": 100,
+        "curve_pts": 641,
+        "clearance": 1.0,
+        "kicks": 0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "cells": 12,
+        "pieces": 24,
+        "fill": 8235.4,
+        "travel": 145.8,
+        "visible": 0.0
+      },
+      "best_seconds": 0.2048232250381261,
+      "reps": 5
+    },
+    {
+      "group": "resample_on_lattice",
+      "name": "step8",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "step": 8.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "in_n": 547,
+        "out_n": 1480
+      },
+      "best_seconds": 0.0008440830279141665,
+      "reps": 5
+    },
+    {
+      "group": "resample_on_lattice",
+      "name": "step4",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "step": 4.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "in_n": 547,
+        "out_n": 2507
+      },
+      "best_seconds": 0.0011641000164672732,
+      "reps": 5
+    },
+    {
+      "group": "resample_on_lattice",
+      "name": "step2",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "step": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "in_n": 547,
+        "out_n": 4577
+      },
+      "best_seconds": 0.00180306495167315,
+      "reps": 5
+    },
+    {
+      "group": "resample_on_lattice",
+      "name": "step1",
+      "axis": {
+        "holes": 4,
+        "spacing": 1.0,
+        "step": 1.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "in_n": 547,
+        "out_n": 8168
+      },
+      "best_seconds": 0.002729570958763361,
+      "reps": 5
+    },
+    {
+      "group": "resample_on_lattice",
+      "name": "spacing2",
+      "axis": {
+        "holes": 4,
+        "spacing": 2.0,
+        "step": 2.0
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "in_n": 320,
+        "out_n": 2051
+      },
+      "best_seconds": 0.0008607700001448393,
+      "reps": 5
+    },
+    {
+      "group": "resample_on_lattice",
+      "name": "spacing0.5",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.5,
+        "step": 0.5
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "in_n": 1006,
+        "out_n": 32509
+      },
+      "best_seconds": 0.009382297983393073,
+      "reps": 5
+    },
+    {
+      "group": "resample_on_lattice",
+      "name": "spacing0.25",
+      "axis": {
+        "holes": 4,
+        "spacing": 0.25,
+        "step": 0.25
+      },
+      "batch": 1,
+      "skipped": false,
+      "observed": {
+        "in_n": 1901,
+        "out_n": 129590
+      },
+      "best_seconds": 0.03313842904753983,
+      "reps": 5
+    }
+  ]
+}
