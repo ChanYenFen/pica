@@ -9,10 +9,12 @@ import ctypes
 import math
 
 try:
+    from . import curve_spacing as _spacing
     from . import misc
     from . import native_bridge
 except ImportError:
     # GhPython runs this file as a script, with no parent package.
+    import curve_spacing as _spacing
     import misc
     import native_bridge
 
@@ -785,3 +787,66 @@ def resample_on_lattice_native(runs, spacing, step, angle=0.0, phase=0.0, stagge
         if need.value <= capacity:
             return [(out[2 * i], out[2 * i + 1]) for i in range(need.value)]
         capacity = need.value
+
+
+# --- curve spacing -------------------------------------------------------------
+# The C++ port of curve_spacing.py. Status codes mirror native/curve_spacing.cpp;
+# the messages are the pure-Python module's own, so either raises the same
+# ValueError for the same input.
+
+_SPACING_ERRORS = {
+    -1: "bad argument to the native curve_spacing",
+    -2: "A needs at least 2 points",
+    -3: "B needs at least 2 points",
+    -4: "A has a coordinate that is not a finite number",
+    -5: "B has a coordinate that is not a finite number",
+    -6: "step must be a finite number greater than 0",
+    -7: "max_spacing must be a finite number greater than 0",
+    -8: "A has no length: all its points coincide",
+}
+_SPACING_TOO_MANY = -9
+
+
+def _spacing_check(status, step):
+    if status == _SPACING_TOO_MANY:
+        raise _spacing.too_many_samples(step)
+    if status != 0:
+        raise ValueError(_SPACING_ERRORS.get(status, "native curve_spacing failed (%d)" % status))
+
+
+def curve_spacing_native(a, b, step, max_spacing):
+    """curve_spacing.curve_spacing in C++: same arguments, same Spacing, same
+    ValueError for the same input."""
+    av = _spacing.values(a, "A")
+    bv = _spacing.values(b, "B")
+    step = _spacing.number(step, "step")
+    max_spacing = _spacing.number(max_spacing, "max_spacing")
+
+    lib = native_bridge.load_dll()
+    a_buf = (ctypes.c_double * max(len(av), 1))(*av)
+    b_buf = (ctypes.c_double * max(len(bv), 1))(*bv)
+    need = ctypes.c_int()
+    # First with no room, to learn the count: that half costs one pass over A.
+    status = lib.curve_spacing(a_buf, len(av) // 3, b_buf, len(bv) // 3, step, max_spacing,
+                               None, None, None, None, None, 0, ctypes.byref(need))
+    _spacing_check(status, step)
+
+    n = need.value
+    samples = (ctypes.c_double * (3 * n))()
+    closest = (ctypes.c_double * (3 * n))()
+    distances = (ctypes.c_double * n)()
+    over = (ctypes.c_int * n)()
+    summary = (ctypes.c_double * 3)()
+    status = lib.curve_spacing(a_buf, len(av) // 3, b_buf, len(bv) // 3, step, max_spacing,
+                               samples, closest, distances, over, summary, n, ctypes.byref(need))
+    _spacing_check(status, step)
+
+    return _spacing.Spacing(
+        samples=list(samples),
+        closest=list(closest),
+        distances=list(distances),
+        over=[bool(v) for v in over],
+        min_distance=summary[0],
+        max_distance=summary[1],
+        mean_distance=summary[2],
+    )

@@ -569,4 +569,115 @@ internal static class PicaCore
                            "Raise the tolerance, or report this: the discretization lost the closure.",
         _               => $"point_in_curve refused the input (status {status}).",
     };
+
+    internal sealed class SpacingResult
+    {
+        public SpacingResult(Point3d[] samples, Point3d[] closest, double[] distances, bool[] over,
+                             double min, double max, double mean)
+        {
+            Samples = samples;
+            Closest = closest;
+            Distances = distances;
+            Over = over;
+            Min = min;
+            Max = max;
+            Mean = mean;
+        }
+
+        /// <summary>The points along A, evenly spaced by arc length, first and last included.</summary>
+        public Point3d[] Samples { get; }
+
+        /// <summary>The nearest point of B to each sample.</summary>
+        public Point3d[] Closest { get; }
+
+        /// <summary>Straight-line distance from each sample to its closest point.</summary>
+        public double[] Distances { get; }
+
+        /// <summary>Distance over the max spacing; equal to it is not over.</summary>
+        public bool[] Over { get; }
+
+        public double Min { get; }
+        public double Max { get; }
+        public double Mean { get; }
+    }
+
+    // As native/curve_spacing.cpp defines them, and MAX_SAMPLES beside them.
+    private const int CsErrTooManySamples = -9;
+    private const int CsMaxSamples = 1000000;
+
+    /// <summary>
+    /// How far each point along polyline <paramref name="a"/> is from polyline <paramref name="b"/>:
+    /// a straight line in 3D, from A to B only. See curve_spacing.py for what that is and is not.
+    /// </summary>
+    /// <exception cref="ArgumentException">The native side refused the input; the message says why.</exception>
+    public static unsafe SpacingResult CurveSpacing(Polyline a, Polyline b, double step, double maxSpacing)
+    {
+        double[] fa = Flat(a), fb = Flat(b);
+        double[] summary = new double[3];
+        double[] samples, closest, distances;
+        int[] over;
+        int need = 0;
+        fixed (double* ap = fa)
+        fixed (double* bp = fb)
+        {
+            // First with no room, to learn the count: that half costs one pass over A.
+            int status = NativeMethods.CurveSpacing(ap, a.Count, bp, b.Count, step, maxSpacing,
+                                                    null, null, null, null, null, 0, &need);
+            if (status != 0)
+                throw new ArgumentException(SpacingMessage(status, step));
+
+            samples = new double[3 * need];
+            closest = new double[3 * need];
+            distances = new double[need];
+            over = new int[need];
+            fixed (double* sp = samples)
+            fixed (double* cp = closest)
+            fixed (double* dp = distances)
+            fixed (int* op = over)
+            fixed (double* mp = summary)
+            {
+                status = NativeMethods.CurveSpacing(ap, a.Count, bp, b.Count, step, maxSpacing,
+                                                    sp, cp, dp, op, mp, need, &need);
+            }
+            if (status != 0)
+                throw new ArgumentException(SpacingMessage(status, step));
+        }
+
+        return new SpacingResult(Points(samples), Points(closest), distances,
+                                 Array.ConvertAll(over, v => v != 0), summary[0], summary[1], summary[2]);
+    }
+
+    private static double[] Flat(Polyline pl)
+    {
+        var flat = new double[3 * pl.Count];
+        for (int i = 0; i < pl.Count; i++)
+        {
+            flat[3 * i] = pl[i].X;
+            flat[3 * i + 1] = pl[i].Y;
+            flat[3 * i + 2] = pl[i].Z;
+        }
+        return flat;
+    }
+
+    private static Point3d[] Points(double[] flat)
+    {
+        var points = new Point3d[flat.Length / 3];
+        for (int i = 0; i < points.Length; i++)
+            points[i] = new Point3d(flat[3 * i], flat[3 * i + 1], flat[3 * i + 2]);
+        return points;
+    }
+
+    private static string SpacingMessage(int status, double step) => status switch
+    {
+        -2 => "A needs at least 2 points.",
+        -3 => "B needs at least 2 points.",
+        -4 => "A has a coordinate that is not a finite number.",
+        -5 => "B has a coordinate that is not a finite number.",
+        -6 => "Step must be a finite number greater than 0.",
+        -7 => "Max Spacing must be a finite number greater than 0.",
+        -8 => "A has no length: all its points coincide.",
+        CsErrTooManySamples => $"Step {step:G4} would take more than {CsMaxSamples:N0} samples along A. " +
+                               "Check that it is in model units.",
+        _ => $"curve_spacing refused the input (status {status}).",
+    };
 }

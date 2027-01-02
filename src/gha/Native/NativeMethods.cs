@@ -248,4 +248,25 @@ internal static unsafe class NativeMethods
         double* outXy,
         int     outCapacity,
         int*    outCount);
+
+    // Returns a CS_* status, where below zero nothing was written; curve_spacing.cpp
+    // lists the codes and PicaCore maps them. outCount reports the samples REQUIRED:
+    // above outCapacity nothing else was written and the buffers may be null, so a
+    // first call with outCapacity 0 learns the count.
+    [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "curve_spacing",
+               CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern int CurveSpacing(
+        double* a,                // 3 per vertex: x,y,z
+        int     numA,             // 2 or more
+        double* b,                // likewise
+        int     numB,
+        double  step,             // > 0
+        double  maxSpacing,       // > 0
+        double* outSamples,       // 3 per sample
+        double* outClosest,       // 3 per sample: the nearest point of B
+        double* outDistances,     // 1 per sample
+        int*    outOver,          // 1 per sample: 0/1
+        double* outSummary,       // 3: min, max, mean
+        int     outCapacity,      // in samples
+        int*    outCount);
 }

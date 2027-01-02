@@ -33,8 +33,9 @@ extern "C" {
 //    coverage_plan_outside_along added. Every coverage result gains field 16,
 //    each line's point count; field 3 holds x y per point, which for the
 //    two-point lines of the other exports is laid out as before.
+// 11: curve_spacing added.
 DLL_EXPORT int pica_abi_version() {
-    return 10;
+    return 11;
 }
 
 } // extern "C"

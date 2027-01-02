@@ -12,7 +12,7 @@ _LIB_NAMES = {
 
 
 # Must equal pica_abi_version() in native/abi_version.cpp, which says when to bump it.
-ABI_VERSION = 10
+ABI_VERSION = 11
 
 
 def _check_abi_version(lib, dll_path):
@@ -265,6 +265,25 @@ def load_dll():
         ctypes.POINTER(ctypes.c_int),     # out_count: points REQUIRED
     ]
     lib.resample_on_lattice.restype = ctypes.c_int
+
+    # int curve_spacing(const double*, int, const double*, int, double, double,
+    #                   double*, double*, double*, int*, double*, int, int*)
+    lib.curve_spacing.argtypes = [
+        ctypes.POINTER(ctypes.c_double),  # a (3*num_a)
+        ctypes.c_int,                     # num_a
+        ctypes.POINTER(ctypes.c_double),  # b (3*num_b)
+        ctypes.c_int,                     # num_b
+        ctypes.c_double,                  # step
+        ctypes.c_double,                  # max_spacing
+        ctypes.POINTER(ctypes.c_double),  # out_samples (3*out_capacity), null when out_capacity is 0
+        ctypes.POINTER(ctypes.c_double),  # out_closest (3*out_capacity), likewise
+        ctypes.POINTER(ctypes.c_double),  # out_distances (out_capacity), likewise
+        ctypes.POINTER(ctypes.c_int),     # out_over (out_capacity), likewise
+        ctypes.POINTER(ctypes.c_double),  # out_summary (3): min, max, mean
+        ctypes.c_int,                     # out_capacity, in samples
+        ctypes.POINTER(ctypes.c_int),     # out_count: samples REQUIRED
+    ]
+    lib.curve_spacing.restype = ctypes.c_int
 
     _DLL = lib
     return lib
