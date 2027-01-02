@@ -269,4 +269,21 @@ internal static unsafe class NativeMethods
         double* outSummary,       // 3: min, max, mean
         int     outCapacity,      // in samples
         int*    outCount);
+
+    // Returns a WP_* status, where below zero outPoints is untouched; warp_points.cpp
+    // lists the codes and PicaCore maps them. outDetail names the points, and the
+    // distance, that some of those messages need.
+    [DllImport(NativeLibraryLoader.LibraryName, EntryPoint = "warp_points",
+               CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern int WarpPoints(
+        double* source,           // 3 per control point
+        int     numSource,
+        double* target,           // 3 per control point, same order
+        int     numTarget,
+        double* points,           // 3 per point to warp
+        int     numPoints,
+        int     dim,              // 2 or 3
+        double* plane,            // 9: origin, x axis, y axis; null is World XY; dim 3 ignores it
+        double* outPoints,        // 3 per point
+        double* outDetail);       // 3, nullable
 }

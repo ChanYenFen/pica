@@ -16,7 +16,7 @@ it was switched to .NET Framework with `SetDotNetRuntime`, the plugin will not l
 
 ## Components
 
-Four tabs under **Pica**. `Division`, `Sequence` and `Path` are the stages
+Five tabs under **Pica**. `Division`, `Sequence` and `Path` are the stages
 a job runs through — cut the geometry into pieces, order them, then join them
 into one path. A component goes in the tab of what it hands on: pieces, an
 order, or a path. Hatch Region stays in `Division` although it links each
@@ -25,7 +25,9 @@ does all three and hands on a path. Resample On Lattice is in `Path` for
 the same reason: it takes a planned path and hands on its points, already
 in order.
 `Analysis` sits beside them rather than in them: it answers questions about
-geometry instead of changing it.
+geometry instead of changing it. `Transform` sits beside them too: it moves
+geometry as it is, into another shape or size, and hands it on neither cut,
+ordered nor joined.
 
 | Component | Tab | Inputs | Outputs |
 |---|---|---|---|
@@ -38,6 +40,7 @@ geometry instead of changing it.
 | Point In Curve (`PtInCrv`) | Analysis | `C` one closed curve · `P` points · `Pl` plane (default: world XY) · `T` boundary tolerance (default 0, exact only) · `Ct` chord tolerance (default 0, takes the document's) | `R` 0 outside / 1 on the boundary / 2 inside · `P'` each point dropped onto the plane, as Rhino's own `P'` |
 | Point In Curves (`PtInCrvs`) | Analysis | `C` closed curves · `P` points · `Pl` plane · `T` boundary tolerance · `Ct` chord tolerance, all as above | `R` as above · `I` index in `C` of the first curve containing the point, or -1 · `P'` as above |
 | Curve Spacing (`CrvSpace`) | Analysis | `A` the polyline sampled · `B` the polyline measured to (both must already be polylines) · `St` step along A (> 0) · `MS` max spacing (> 0) | `P` samples along A, both ends included · `Cp` the nearest point of B to each · `D` straight-line distance, A to B only · `X` true where `D` is over `MS` · `Min` · `Max` · `Mean` |
+| Warp Points (`Warp`) | Transform | `S` control points where they are · `T` where each goes, same count and order · `P` points to warp · `D` dim (default 3: all of space; 2: over `Pl`, the targets may leave it) · `Pl` plane for dim 2 (default: world XY) | `W` the warped points, same order, null where `P` held a null |
 | Sort Curves (`SortCrv`) | Sequence | `C` curves · `S` start (optional, default: origin) · `T` output travel (default false) · `F` allow reversal (default true; false keeps every curve's direction and skips 2-opt) | `C` sorted curves, reversals applied · `i` input indices · `R` reversed · `D` travel per branch · `T` travel lines (only when input `T` is true) |
 | Sort Points (`SortPt`) | Sequence | `P` points · `S` start (optional, default: origin) · `Ct` continuous (default true; each branch starts where the last ended) | `P` sorted points · `i` input indices · `D` travel per branch |
 | Build Waypoints (`Wp`) | Path | `C` curves in travel order | `W` two points per move — the end of one curve, the start of the next — one branch per move, branch k leaving curve k |

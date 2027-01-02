@@ -29,12 +29,12 @@ internal static class NativeLibraryLoader
         "coverage_hatch_along", "coverage_plan_along", "coverage_plan_outside_along",
         "coverage_result_size",
         "coverage_result_ints", "coverage_result_doubles", "coverage_result_free",
-        "resample_on_lattice", "curve_spacing",
+        "resample_on_lattice", "curve_spacing", "warp_points",
     };
 
     // Must equal pica_abi_version() in src/pica_core/native/abi_version.cpp,
     // which says when to bump it. A binary with another version is refused.
-    private const int AbiVersion = 11;
+    private const int AbiVersion = 12;
     private const string AbiVersionExport = "pica_abi_version";
 
     private static readonly object Gate = new();

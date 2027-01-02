@@ -19,6 +19,7 @@ internal static class Icons
     public static readonly Bitmap PointInCurve        = Load("point_in_curve.png");
     public static readonly Bitmap PointInCurves       = Load("point_in_curves.png");
     public static readonly Bitmap CurveSpacing        = Load("curve_spacing.png");
+    public static readonly Bitmap WarpPoints          = Load("warp_points.png");
     public static readonly Bitmap BuildWaypoints      = Load("build_waypoints.png");
 
     public static readonly Bitmap HatchRegion         = Load("hatch_region.png");

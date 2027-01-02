@@ -78,6 +78,7 @@ Two callers, developed and released on different schedules:
 | `coverage_plan_outside_along` | `coverage_plan_outside` over those cells; each travel leaves a fill straight on from its last line's last segment (**2D only**) | ✅ |
 | `resample_on_lattice` | resamples a path, given as runs, onto a staggered lattice: rows take the lattice's points, joins between rows its columns, free runs (travels) are split evenly by length, and steps under `min_step` are dropped. C++ port of `resample_on_lattice.py` (**2D only**) | ✅ |
 | `curve_spacing` | how far each point along polyline A is from polyline B: A sampled evenly by arc length, both ends included, each sample measured in a straight line to the nearest point of B's segments, and flagged where it is over `max_spacing`. One way, A to B; brute force. C++ port of `curve_spacing.py` (3D) | ✅ |
+| `warp_points` | moves points by the thin-plate spline through paired control points: every source point lands on its target, everything affine is reproduced exactly. `dim` 3 warps all of space (kernel r); `dim` 2 warps over a plane (kernel r² log r), the targets may leave it, and each point keeps its height above it. Refuses coincident, too few, or flat control points. C++ port of `warp_points.py` | ✅ |
 
 ## Layout
 
@@ -95,6 +96,7 @@ src/
 │   │   ├── coverage_path/              # its parts, one stage each, included by coverage_path.cpp alone
 │   │   ├── resample_on_lattice.cpp     # C++ port of resample_on_lattice.py
 │   │   ├── curve_spacing.cpp           # C++ port of curve_spacing.py
+│   │   ├── warp_points.cpp             # C++ port of warp_points.py
 │   │   ├── abi_version.cpp             # pica_abi_version(): the number both wrappers check at load time
 │   │   ├── nearest_unused.hpp          # greedy's nearest-unplaced-point search, shared by both sorts
 │   │   ├── nanoflann.hpp               # vendored kd-tree (BSD 2-Clause)
@@ -106,6 +108,7 @@ src/
 │   ├── coverage_along.py               # cells and zig-zags along given fill lines, for coverage_path's plan (pure Python, the C++ port's reference)
 │   ├── resample_on_lattice.py          # resample a path onto a staggered lattice (pure Python, the C++ port's reference)
 │   ├── curve_spacing.py                # how far each point along one 3D polyline is from another, straight line, one way (pure Python, the C++ port's reference)
+│   ├── warp_points.py                  # thin-plate spline warp through paired control points, in space or over a plane (pure Python, the C++ port's reference)
 │   ├── misc.py                         # coordinate <-> flat-buffer marshaling
 │   └── _reload.py                      # dev-mode module unloading for GH hot-reload
 ├── rhino_utils/                        # depends on RhinoCommon; logic complex/reusable enough not to be a thin GH shell
@@ -134,7 +137,7 @@ Run these from `src/pica_core/native/`:
 
 ```
 # Windows (x64 Native Tools Command Prompt)
-cl /std:c++17 /O2 /LD /EHsc /MT sort_curves.cpp sort_points.cpp redistribute_arc_lengths.cpp build_turn_waypoints.cpp shatter_at_crossings.cpp point_in_curve.cpp coverage_path.cpp resample_on_lattice.cpp curve_spacing.cpp abi_version.cpp /Fe:pica_core.dll
+cl /std:c++17 /O2 /LD /EHsc /MT sort_curves.cpp sort_points.cpp redistribute_arc_lengths.cpp build_turn_waypoints.cpp shatter_at_crossings.cpp point_in_curve.cpp coverage_path.cpp resample_on_lattice.cpp curve_spacing.cpp warp_points.cpp abi_version.cpp /Fe:pica_core.dll
 
 # macOS
 clang++ -std=c++17 -O2 -ffp-contract=off -shared -fPIC -pthread -arch x86_64 -arch arm64 -o pica_core.dylib *.cpp

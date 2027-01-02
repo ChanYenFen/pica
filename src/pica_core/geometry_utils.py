@@ -12,11 +12,13 @@ try:
     from . import curve_spacing as _spacing
     from . import misc
     from . import native_bridge
+    from . import warp_points as _warp
 except ImportError:
     # GhPython runs this file as a script, with no parent package.
     import curve_spacing as _spacing
     import misc
     import native_bridge
+    import warp_points as _warp
 
 
 def sort_curves_native(curves, start_pt=None,
@@ -850,3 +852,57 @@ def curve_spacing_native(a, b, step, max_spacing):
         max_distance=summary[1],
         mean_distance=summary[2],
     )
+
+
+# --- warp points ---------------------------------------------------------------
+# The C++ port of warp_points.py. Status codes mirror native/warp_points.cpp;
+# the messages are the pure-Python module's own, so either raises the same
+# ValueError for the same input.
+
+_WARP_ERRORS = {
+    -1: "bad argument to the native warp_points",
+    -3: "source has a coordinate that is not a finite number",
+    -4: "target has a coordinate that is not a finite number",
+    -5: "points has a coordinate that is not a finite number",
+    -6: "plane has a number that is not finite",
+    -7: "the plane's x axis has no length",
+    -8: "the plane's axes are parallel, or its y axis has no length",
+    -12: str(_warp.on_a_line()),
+    -13: str(_warp.on_a_plane()),
+    -14: "the control points could not be fitted: the system is singular",
+    -16: "the warped points are not all finite numbers: a coordinate is too large to warp",
+}
+
+
+def warp_points_native(source, target, points, dim=3, plane=None):
+    """warp_points.warp_points in C++: same arguments, same result, same
+    ValueError for the same input."""
+    dim = _warp.check_dim(dim)
+    src = _warp.values(source, "source")
+    tgt = _warp.values(target, "target")
+    pts = _warp.values(points, "points")
+    plane_buf = None
+    if dim == 2:
+        plane_buf = (ctypes.c_double * 9)(*_warp.plane_values(plane))
+
+    lib = native_bridge.load_dll()
+
+    def buf(v):
+        return (ctypes.c_double * max(len(v), 1))(*v)
+
+    out = (ctypes.c_double * max(len(pts), 1))()
+    detail = (ctypes.c_double * 3)()
+    n, m = len(src) // 3, len(tgt) // 3
+    status = lib.warp_points(buf(src), n, buf(tgt), m, buf(pts), len(pts) // 3, dim,
+                             plane_buf, out, detail)
+    if status == -9:
+        raise _warp.mismatched(n, m)
+    if status == -10:
+        raise _warp.too_few(dim, n)
+    if status == -11:
+        raise _warp.coincide(int(detail[0]), int(detail[1]))
+    if status == -15:
+        raise _warp.missed(int(detail[0]), detail[1])
+    if status != 0:
+        raise ValueError(_WARP_ERRORS.get(status, "native warp_points failed (%d)" % status))
+    return list(out)[:len(pts)]

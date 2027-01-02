@@ -3,3 +3,4 @@
 #   pip install -r requirements-dev.txt
 
 pytest
+scipy>=1.7  # tests/test_warp_points.py compares with RBFInterpolator, added in 1.7

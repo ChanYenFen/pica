@@ -12,7 +12,7 @@ _LIB_NAMES = {
 
 
 # Must equal pica_abi_version() in native/abi_version.cpp, which says when to bump it.
-ABI_VERSION = 11
+ABI_VERSION = 12
 
 
 def _check_abi_version(lib, dll_path):
@@ -284,6 +284,22 @@ def load_dll():
         ctypes.POINTER(ctypes.c_int),     # out_count: samples REQUIRED
     ]
     lib.curve_spacing.restype = ctypes.c_int
+
+    # int warp_points(const double*, int, const double*, int, const double*, int,
+    #                 int, const double*, double*, double*)
+    lib.warp_points.argtypes = [
+        ctypes.POINTER(ctypes.c_double),  # source (3*num_source)
+        ctypes.c_int,                     # num_source
+        ctypes.POINTER(ctypes.c_double),  # target (3*num_target)
+        ctypes.c_int,                     # num_target
+        ctypes.POINTER(ctypes.c_double),  # points (3*num_points)
+        ctypes.c_int,                     # num_points
+        ctypes.c_int,                     # dim, 2 or 3
+        ctypes.POINTER(ctypes.c_double),  # plane (9), nullable: World XY; dim 3 does not read it
+        ctypes.POINTER(ctypes.c_double),  # out_points (3*num_points)
+        ctypes.POINTER(ctypes.c_double),  # out_detail (3), nullable
+    ]
+    lib.warp_points.restype = ctypes.c_int
 
     _DLL = lib
     return lib

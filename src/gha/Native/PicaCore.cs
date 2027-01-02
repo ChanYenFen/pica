@@ -680,4 +680,74 @@ internal static class PicaCore
                                "Check that it is in model units.",
         _ => $"curve_spacing refused the input (status {status}).",
     };
+
+    /// <summary>
+    /// Moves <paramref name="points"/> by the thin-plate spline that takes each source point onto
+    /// its target: in space for <paramref name="dim"/> 3, over <paramref name="plane"/> for 2.
+    /// See warp_points.py for what each does.
+    /// </summary>
+    /// <exception cref="ArgumentException">The native side refused the input; the message says why.</exception>
+    public static unsafe Point3d[] WarpPoints(IReadOnlyList<Point3d> source, IReadOnlyList<Point3d> target,
+                                              IReadOnlyList<Point3d> points, int dim, Plane plane)
+    {
+        double[] fs = Flat(source), ft = Flat(target), fp = Flat(points);
+        double[] pl =
+        {
+            plane.Origin.X, plane.Origin.Y, plane.Origin.Z,
+            plane.XAxis.X, plane.XAxis.Y, plane.XAxis.Z,
+            plane.YAxis.X, plane.YAxis.Y, plane.YAxis.Z,
+        };
+        var output = new double[fp.Length];
+        var detail = new double[3];
+        int status;
+        fixed (double* sp = fs)
+        fixed (double* tp = ft)
+        fixed (double* pp = fp)
+        fixed (double* plp = pl)
+        fixed (double* op = output)
+        fixed (double* dp = detail)
+        {
+            status = NativeMethods.WarpPoints(sp, source.Count, tp, target.Count, pp, points.Count, dim,
+                                              plp, op, dp);
+        }
+        if (status != 0)
+            throw new ArgumentException(WarpMessage(status, detail, source.Count, target.Count, dim));
+        return Points(output);
+    }
+
+    private static double[] Flat(IReadOnlyList<Point3d> points)
+    {
+        var flat = new double[3 * points.Count];
+        for (int i = 0; i < points.Count; i++)
+        {
+            flat[3 * i] = points[i].X;
+            flat[3 * i + 1] = points[i].Y;
+            flat[3 * i + 2] = points[i].Z;
+        }
+        return flat;
+    }
+
+    private static string WarpMessage(int status, double[] detail, int n, int m, int dim) => status switch
+    {
+        -2 => "Dim must be 2 or 3.",
+        -3 => "A source point is not a finite number.",
+        -4 => "A target point is not a finite number.",
+        -5 => "A point to warp is not a finite number.",
+        -6 => "The plane has a number that is not finite.",
+        -7 => "The plane's x axis has no length.",
+        -8 => "The plane's axes are parallel.",
+        -9 => $"Source and Target must have the same number of points, not {n} and {m}.",
+        -10 => $"A {dim}D warp needs at least {dim + 1} control points, not {n}.",
+        -11 => $"Source points {(int)detail[0]} and {(int)detail[1]} coincide: they are closer than " +
+               "1e-9 of the control points' size.",
+        -12 => "The source points all lie on one line, so the warp is not determined.",
+        -13 => "The source points all lie on one plane, so a 3D warp is not determined. Add a control " +
+               "point off that plane, or set Dim to 2 and give that plane: the plane is then warped " +
+               "into a surface through the targets.",
+        -14 => "The control points could not be fitted: the system is singular.",
+        -15 => $"The control points could not be fitted: source point {(int)detail[0]} lands " +
+               $"{detail[1]:G3} of the control points' size from its target.",
+        -16 => "The warped points are not all finite numbers: a coordinate is too large to warp.",
+        _ => $"warp_points refused the input (status {status}).",
+    };
 }
